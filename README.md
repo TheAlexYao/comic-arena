@@ -1,0 +1,134 @@
+# Comic Arena
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-ffc62e.svg)](LICENSE)
+![Built on AWS Amplify Gen 3](https://img.shields.io/badge/AWS-Amplify%20Gen%203-ff3d8b.svg)
+
+**A two-round comic battle you draw yourself.** A Black Card sets the scene, you sketch a gag, play a wildcard and write one speech bubble, and an AI Rival does the same. Both panels are rendered live as real comic art, a tuxedo-cat Comic Critic scores them on three bars and roasts both, and the winner becomes canon. Round 2 drops a 1.5x Plot Twist that builds on the winning panel, and the match ends as a shareable two-panel comic strip.
+
+Built for the AWS Amplify "Amplify Your Ideas" hackathon (`#personal-expression`).
+
+## How a match works (about 90 seconds)
+
+1. **Title screen.** Pick **QUICK PLAY** to battle the AI Rival right away. No sign-up. (**1V1** and **PARTY MODE** preview the next update and jump into Quick Play.)
+2. **Round 1 Black Card.** A comedy prompt slams onto the screen, for example *"A medieval knight trying to return a cursed toaster at a wholesale club."*
+3. **Draw it (45 seconds).** Sketch on the ring-bound pad (6 markers, 3 brush sizes, Undo, Clear; mouse, pen or finger), write one speech bubble (up to 70 characters), and tap one of three collectible White Wildcards for +5 points, or go freestyle. Hit **LOCK IN!** or let the clock run out.
+4. **Ink drying.** Your sketch drops onto the desk as a printing plate while both panels render in parallel and the Critic heckles.
+5. **Showtime.** Each panel flips over and its speech bubble types out, the Critic types a roast while the three score bars fill, and the winner gets the starburst knockout and the **CANON LOCKED!** stamp. The loser gets **CUT!**
+6. **Round 2 Plot Twist (1.5x points).** A twist card drops and both players build Panel 2 on top of Canon Panel 1, with the same characters and art style.
+7. **The strip.** The finished two-panel comic gets a permanent link (`/comic/<id>`), a read-along playback, a peek at the two cut panels, a PNG download and a rematch button.
+
+## Sound
+
+Everything except the two music tracks is synthesized in the browser with the Web Audio API, so there are no voice or SFX files to load:
+
+- **Critic speech blips** in the style of courtroom-drama games: each character of a typed line plays a short pitch-varied blip, with pauses on punctuation and a higher accent on `!` and `?`. Your speech bubble and the Rival's have their own blip voices.
+- **Comic SFX:** paper snaps on cards, a heavy desk-slam stamp for the Black Card, LOCK IN! and CUT!, a whoosh-and-sting on each panel flip, a knockout fanfare, and timer ticks in the last 10 seconds.
+- **Music:** two original tracks made with Google Lyria 3.5 (a title theme and a sketch-sprint groove). Music ducks under reveals and typed lines.
+
+Sound starts after your first click (browser autoplay rules). **Music** and **SFX** toggles sit in the corner of every screen.
+
+## Architecture
+
+```
+Browser (Next.js 16 App Router, React 19)
+  │  POST /api/duel/round   one round: sketch + card + speech bubble
+  │  POST /api/comic        publish the finished strip
+  │  GET  /comic/<id>       the shareable strip
+  │  GET  /api/media/...    rendered panels, streamed from S3
+  ▼
+AWS Amplify Gen 3 (hosting + server compute, preview environment)
+  ├── Amazon Bedrock  (first-party `bedrock` integration, Amazon Nova 2 Lite)
+  │     AI Rival picks its funniest wildcard, writes a line and a visual gag
+  │     Comic Critic looks at both rendered panels (vision) and scores + roasts them
+  ├── Amazon S3       (first-party `s3` integration, private bucket)
+  │     rendered panels, round results, published comic strips
+  └── Gemini API      (server-side fetch, key stored as an Amplify secret)
+        Nano Banana 3 renders each panel, using your sketch and Canon Panel 1 as references
+```
+
+What runs in parallel during one round: your panel starts rendering the moment you lock in; the Rival picks its move on Bedrock and its panel renders alongside yours; when both are done, the Critic judges both images. A round takes about 12 seconds on the deployed app.
+
+Notes on the design:
+
+- **No AWS keys anywhere.** Amplify Gen 3 integrations inject `BUCKET_NAME`, `BUCKET_REGION`, `BEDROCK_MODEL_ID` and `BEDROCK_REGION` and scope the app's runtime role to just that bucket and that model. `GEMINI_API_KEY` is an Amplify secret, read only by server code.
+- **The canon cannot be faked.** Round results are written to S3 by the server. Round 2 reads Canon Panel 1 from the stored Round 1 result, and a published strip is assembled only from stored results. Card text is looked up by id on the server.
+- **Cost guardrail.** Each visitor IP gets 12 live rounds per hour (`RATE_LIMIT_ROUNDS_PER_HOUR`). A round that fails on the server is not counted.
+- **Nothing crashes the reveal.** If the Critic call fails, the round still finishes with a simple fallback score and line. If Nano Banana 3 fails, the server retries once on the fallback image model.
+
+### Models
+
+| Job | Default | Override |
+|---|---|---|
+| Comic panels | `gemini-nano-banana-3` (4:3, 1K, thinking budget 256) | `GEMINI_IMAGE_MODEL`, `GEMINI_IMAGE_FALLBACK_MODEL` (default `gemini-3.1-flash-image`) |
+| AI Rival + Comic Critic | `us.amazon.nova-2-lite-v1:0` (pinned by the Bedrock integration) | `BEDROCK_MODEL_ID` from the integration, or `AI_MODEL_ID` |
+
+Amazon Nova 2 Lite is served through the `us.` inference profile in `us-east-1`, so the bare model id `amazon.nova-2-lite-v1:0` does not work on its own.
+
+## Run it locally
+
+You need Node.js 22 or later and npm.
+
+```bash
+git clone https://github.com/TheAlexYao/comic-arena.git
+cd comic-arena
+npm install
+```
+
+Create `.env.local` (it is gitignored):
+
+```bash
+GEMINI_API_KEY=your-gemini-api-key          # required: renders the panels
+# Optional. Without a bucket, panels and comics are kept in memory and the game still plays.
+BUCKET_NAME=your-s3-bucket
+BUCKET_REGION=us-east-1
+# Optional. Uses your local AWS credentials for Bedrock; without access the Critic falls back to simple scores.
+BEDROCK_REGION=us-east-1
+BEDROCK_MODEL_ID=us.amazon.nova-2-lite-v1:0
+AWS_PROFILE=default
+```
+
+Then:
+
+```bash
+npm run dev        # http://localhost:3000
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+## Deploy on AWS Amplify Gen 3
+
+```bash
+aws amplifygen3 create --name comic-arena
+aws amplifygen3 integration connect s3 --name comic_media --id <your-bucket> --env preview
+aws amplifygen3 integration connect bedrock --name comic_ai \
+  --arn arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.amazon.nova-2-lite-v1:0 --env preview
+printf %s "$GEMINI_API_KEY" | aws amplifygen3 var set GEMINI_API_KEY --secret --env preview
+aws amplifygen3 deploy            # deploys to the preview environment and prints its URL
+```
+
+The build runs `npx @aws-amplifygen3/adapter-nextjs` (see `amplify.jsonc`). The commands this project actually ran, with their output, are in [docs/agent-toolkit-proof.md](docs/agent-toolkit-proof.md).
+
+## Project layout
+
+```
+app/
+  page.tsx                 title screen
+  play/                    Quick Play match
+  comic/[id]/              shareable strip
+  api/duel/round/          one round: render, rival, critic, store
+  api/comic/               publish a finished match
+  api/media/[...key]/      stream panels from S3
+components/                title screen, mode preview, sketch pad, cards, reveal stage, strip
+lib/deck.ts                the comedy deck and dealing rules
+lib/server/                Gemini, Bedrock, S3, prompts, rate limit
+lib/client/audio.ts        Web Audio SFX, speech blips, music and ducking
+data/comedy-deck.json      40 Black Cards, 25 Plot Twists, 120 White Wildcards (PG-13, no brands)
+public/assets/             logo, Critic mascot, deck stickers, title-wall panels, music
+```
+
+## Credits and license
+
+All art (logo, Critic mascot, deck stickers, title-wall panels) was generated for this project with Nano Banana 3, and both music tracks with Google Lyria 3.5. Fonts: Lilita One, Fredoka and JetBrains Mono (SIL Open Font License).
+
+Code and assets are released under the [MIT License](LICENSE).

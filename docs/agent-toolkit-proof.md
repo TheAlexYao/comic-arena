@@ -44,3 +44,95 @@ Installed on 2026-12-08 via `aws agent-toolkit add-skill --skill-name aws-amplif
 }
 
 ```
+
+## Building and deploying with the skill (2026-12-08)
+
+The coding agent loaded the installed `aws-amplify` skill (`SKILL.md` plus `references/getting-started.md`, `references/integration-aws.md` and `references/core-var.md`) and followed it to create the app, connect AWS integrations, store the Gemini key as a secret and deploy to the `preview` environment. Output below is copied from the terminal. The AWS account id is replaced with `<account-id>`; no secret value was ever printed.
+
+### 1. Create the Amplify Gen 3 app
+
+```text
+$ aws amplifygen3 app get --app comic-arena --profile default --region us-east-1
+App 'comic-arena' not found.
+
+$ aws amplifygen3 create --name comic-arena --profile default --region us-east-1
+Waiting for IAM role to become available...
+
+✓ App 'comic-arena' created successfully.
+
+Configuration file created:
+    amplify.jsonc
+
+Added /.amplify/ to .gitignore (build output).
+
+Website URL will be created after the first deployment.
+
+Environments created:
+  - preview  (default)
+  - production
+```
+
+### 2. Connect Amazon S3 and Amazon Bedrock (first-party integrations, no AWS keys)
+
+The bucket was created private (public access blocked, SSE-S3 encryption, a bucket policy that refuses plain HTTP) before connecting, as the skill's S3 section asks. Bedrock is pinned to the Amazon Nova 2 Lite inference profile, so the runtime role can call only that model.
+
+```text
+$ aws amplifygen3 integration connect s3 --name comic_media --id comic-arena-media-<account-id> --env preview
+✓ Created S3 integration 'comic_media' (arn:aws:s3:::comic-arena-media-<account-id>)
+  Bucket:     arn:aws:s3:::comic-arena-media-<account-id>
+✓ Connected to preview
+
+$ aws amplifygen3 integration connect bedrock --name comic_ai --arn arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.amazon.nova-2-lite-v1:0 --env preview
+✓ Created Bedrock integration 'comic_ai'
+  Model:      us.amazon.nova-2-lite-v1:0
+✓ Connected to preview
+```
+
+### 3. Store the Gemini key as an encrypted secret
+
+The key was read from the password manager into a shell variable and piped on stdin, so it never appeared in a command line, a file in the repository or a log.
+
+```text
+$ printf %s "$GEMINI_API_KEY" | aws amplifygen3 var set GEMINI_API_KEY --secret --env preview --profile default --region us-east-1
+✓ Set GEMINI_API_KEY in preview environment
+
+$ aws amplifygen3 var list --all -e preview
+BEDROCK_MODEL_ID=us.amazon.nova-2-lite-v1:0  # integration: comic_ai
+BEDROCK_REGION=us-east-1  # integration: comic_ai
+BUCKET_NAME=comic-arena-media-<account-id>  # integration: comic_media
+BUCKET_REGION=us-east-1  # integration: comic_media
+GEMINI_API_KEY=******
+```
+
+### 4. Deploy to preview
+
+```text
+$ aws amplifygen3 deploy --profile default --region us-east-1
+Deploying to App "comic-arena"
+→ Uploading files
+✓ Files uploaded in 2.1s
+
+DeploymentID v7guq00yk4 created in Environment preview!
+  → Queued...
+  → In progress...
+  ✓ Built in 17s
+  ✓ Deployed in 9.6s
+  ✓ Deployment succeeded! (29s)
+
+  Visit:    https://preview-c624--comic-arena.amplify.app
+✓ https://preview-c624--comic-arena.amplify.app answers 200 after 1s
+```
+
+### 5. Live check against the deployed preview
+
+A scripted match against the live URL (both rounds, publish, shareable page):
+
+```text
+GET / -> 200
+GET /play -> 200
+POST /api/duel/round r1 -> 200 in 12.7s   (rival move 0.9s, both Nano Banana 3 panels by 8.6s, Bedrock Critic by 11.2s)
+POST /api/duel/round r2 -> 200 in 11.5s   (built on Canon Panel 1 from round 1)
+POST /api/comic -> 200 {"url":"/comic/<match-id>"}
+GET /comic/<match-id> -> 200
+GET /api/media/panels/<match-id>/r1-a.jpg -> 200 (974 KB, served from S3)
+```

@@ -14,7 +14,7 @@ const memory = new Map<string, { body: Buffer; type: string }>();
 export const hasBucket = () => Boolean(Bucket);
 
 /** Keys the media route is allowed to serve. Everything else stays private. */
-export const MEDIA_KEY = /^panels\/[a-z0-9-]{8,40}\/r[12]-(a|b)\.(png|jpg|webp)$/;
+export const MEDIA_KEY = /^panels\/[a-z0-9-]{8,40}\/r[12]-(a|b)(-[a-f0-9]{8})?\.(png|jpg|webp)$/;
 
 export async function putObject(key: string, body: Buffer, type: string): Promise<void> {
   if (!Bucket) {

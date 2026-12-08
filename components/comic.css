@@ -40,6 +40,8 @@
 @media (max-width: 720px) {
   .comic .page { grid-template-columns: 1fr; }
   .comic .score { margin-left: 0; }
+  .comic .now { flex-wrap: wrap; border-radius: 16px; padding: 10px 14px; }
+  .comic .now .txt { flex: 1 1 100%; }
   .comic .go { width: 100%; margin-right: 0; }
   .comic .row .slabbtn { flex: 1 1 calc(50% - 10px); }
 }

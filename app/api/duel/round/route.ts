@@ -40,8 +40,22 @@ export async function POST(req: Request) {
   const round = body.round === 2 ? 2 : body.round === 1 ? 1 : null;
   if (!MATCH_ID.test(matchId) || !round) return bad("Missing match id or round.");
   const bubble = String(body.bubble ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
+  if (body.whiteCardId != null && typeof body.whiteCardId !== "string") return bad("Unknown White Card.");
   const white = body.whiteCardId ? findWhite(body.whiteCardId) : undefined;
   if (body.whiteCardId && !white) return bad("Unknown White Card.");
+  // The player's hand only steers which cards the Rival may draw; it must be a short list of real card ids.
+  const handIds = body.handIds ?? [];
+  if (!Array.isArray(handIds) || handIds.length > 6 || !handIds.every((id) => typeof id === "string" && findWhite(id))) {
+    return bad("Unknown hand.");
+  }
+  if (body.bubble != null && typeof body.bubble !== "string") return bad("Speech bubble must be text.");
+  if (body.sketch != null && typeof body.sketch !== "string") return bad("Sketch must be a data URL.");
+
+  // A finished round is never regenerated or overwritten: asking again returns the stored result,
+  // and a published comic is closed for good.
+  if (await getJson(`comics/${matchId}.json`)) return bad("This comic is already published. Start a new match.", 409);
+  const existing = await getJson<RoundResult>(`rounds/${matchId}/r${round}.json`);
+  if (existing) return Response.json(existing);
 
   let sketch: ImageRef | null = null;
   if (body.sketch) {
@@ -96,7 +110,7 @@ export async function POST(req: Request) {
     ).then((p) => (mark("playerPanel"), p));
 
     // Rival picks from its own hand (never the player's cards), then renders.
-    const rivalHand = dealHand([...(body.handIds ?? []), ...(white ? [white.id] : [])]);
+    const rivalHand = dealHand([...handIds, ...(white ? [white.id] : [])]);
     const rivalPromise = rivalMove({ blackCard, twist, hand: rivalHand }).then((m) => (mark("rivalMove"), m));
     const rivalRender = rivalPromise.then((m) =>
       renderPanel(panelPrompt({ round, blackCard, twist, whiteCard: m.card.text, bubble: m.bubble, hasSketch: false, gag: m.gag }), canonRefs).then(
@@ -109,22 +123,22 @@ export async function POST(req: Request) {
     rivalRender.catch(() => {});
     const [pa, pb, rival] = await Promise.all([playerRender, rivalRender, rivalPromise]);
 
+    // Each attempt writes to fresh keys, so a retry can never replace a panel another strip points at.
     const base = `${matchId}/r${round}`;
-    const uploads = Promise.all([
-      putMedia(`panels/${base}-a.${ext(pa.type)}`, pa.body, pa.type),
-      putMedia(`panels/${base}-b.${ext(pb.type)}`, pb.body, pb.type),
+    const nonce = crypto.randomUUID().slice(0, 8);
+    const [[urlA, urlB], verdict] = await Promise.all([
+      Promise.all([
+        putMedia(`panels/${base}-a-${nonce}.${ext(pa.type)}`, pa.body, pa.type),
+        putMedia(`panels/${base}-b-${nonce}.${ext(pb.type)}`, pb.body, pb.type),
+      ]),
+      judge({
+        blackCard,
+        twist,
+        a: { image: pa, bubble, whiteCard: white?.text ?? null, sketched: Boolean(sketch) },
+        b: { image: pb, bubble: rival.bubble, whiteCard: rival.card.text, sketched: false },
+      }).then((v) => (mark("critic"), v)),
     ]);
-
-    const verdict = await judge({
-      blackCard,
-      twist,
-      a: { image: pa, bubble, whiteCard: white?.text ?? null, sketched: Boolean(sketch) },
-      b: { image: pb, bubble: rival.bubble, whiteCard: rival.card.text, sketched: false },
-    });
-    mark("critic");
     if (verdict.degraded) degraded.push("critic");
-
-    const [urlA, urlB] = await uploads;
     mark("total");
 
     const multiplier = round === 2 ? 1.5 : 1;

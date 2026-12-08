@@ -1,0 +1,967 @@
+{
+  "deck": {
+    "id": "starter-v1",
+    "name": "Comic Duel Starter Comedy Deck",
+    "rating": "PG-13",
+    "status": "draft_pending_owner_veto",
+    "created": "2026-12-08",
+    "round2_multiplier": 1.5,
+    "hand_size": 3,
+    "deal_rule": "Deal each hand of 3 white cards from 3 different categories.",
+    "max_chars": {
+      "round1_prompts": 95,
+      "round2_twists": 70,
+      "white_cards": 45
+    },
+    "counts": {
+      "round1_prompts": 40,
+      "round2_twists": 25,
+      "white_cards": 120,
+      "white_cards_by_category": {
+        "props": 30,
+        "characters": 30,
+        "corporate_mundane": 30,
+        "escalations": 30
+      }
+    }
+  },
+  "round1_prompts": [
+    {
+      "id": "r1-01",
+      "text": "A medieval knight trying to return a cursed toaster at a wholesale club",
+      "brand": null
+    },
+    {
+      "id": "r1-02",
+      "text": "A raccoon who just stole the Mayor's golden jetpack at City Hall",
+      "brand": null
+    },
+    {
+      "id": "r1-03",
+      "text": "An alien intern breaking the startup espresso machine on Day 1",
+      "brand": null
+    },
+    {
+      "id": "r1-04",
+      "text": "A grandma sneaking a golden alpaca out of the museum in a baby stroller",
+      "brand": null
+    },
+    {
+      "id": "r1-05",
+      "text": "A dragon wedged into the middle seat of a budget airline flight",
+      "brand": null
+    },
+    {
+      "id": "r1-06",
+      "text": "A pirate captain applying for a mortgage with a treasure map as proof of income",
+      "brand": null
+    },
+    {
+      "id": "r1-07",
+      "text": "A wizard arguing with airport security about his 7-foot carry-on staff",
+      "brand": null
+    },
+    {
+      "id": "r1-08",
+      "text": "A woolly mammoth in a hot yoga class, regretting everything",
+      "brand": null
+    },
+    {
+      "id": "r1-09",
+      "text": "A vampire lying to his dental hygienist about how often he flosses",
+      "brand": null
+    },
+    {
+      "id": "r1-10",
+      "text": "A Victorian ghost at the DMV whose license photo keeps coming out blank",
+      "brand": null
+    },
+    {
+      "id": "r1-11",
+      "text": "A Viking longship crew assembling flat-pack furniture with one screw missing",
+      "brand": null
+    },
+    {
+      "id": "r1-12",
+      "text": "An astronaut finding a parking ticket on the lunar rover",
+      "brand": null
+    },
+    {
+      "id": "r1-13",
+      "text": "Bigfoot at a job interview insisting the blurry photo is his headshot",
+      "brand": null
+    },
+    {
+      "id": "r1-14",
+      "text": "A mermaid lifeguard on duty at a kiddie pool that is eleven inches deep",
+      "brand": null
+    },
+    {
+      "id": "r1-15",
+      "text": "The Grim Reaper next in line for the trust fall at a corporate retreat",
+      "brand": null
+    },
+    {
+      "id": "r1-16",
+      "text": "A fleet of robot vacuums holding a secret union meeting under the couch",
+      "brand": null
+    },
+    {
+      "id": "r1-17",
+      "text": "A cowboy trying to lasso a runaway shopping cart in a grocery store parking lot",
+      "brand": null
+    },
+    {
+      "id": "r1-18",
+      "text": "A court jester presenting quarterly earnings to a very unamused king",
+      "brand": null
+    },
+    {
+      "id": "r1-19",
+      "text": "A samurai at self-checkout facing an unexpected item in the bagging area",
+      "brand": null
+    },
+    {
+      "id": "r1-20",
+      "text": "A mummy slowly unraveling on a hotel gym treadmill at 6 a.m.",
+      "brand": null
+    },
+    {
+      "id": "r1-21",
+      "text": "A superhero whose cape is stuck in the office revolving door",
+      "brand": null
+    },
+    {
+      "id": "r1-22",
+      "text": "A Roman gladiator coaching an under-8 soccer team from the sideline",
+      "brand": null
+    },
+    {
+      "id": "r1-23",
+      "text": "A great white shark in arm floaties at a toddler swim class",
+      "brand": null
+    },
+    {
+      "id": "r1-24",
+      "text": "The Sphinx working a hotel front desk, refusing check-in without a riddle",
+      "brand": null
+    },
+    {
+      "id": "r1-25",
+      "text": "Medusa at the hair salon while the stylist very carefully avoids eye contact",
+      "brand": null
+    },
+    {
+      "id": "r1-26",
+      "text": "A kraken on a first date at a seafood restaurant, deeply uncomfortable",
+      "brand": null
+    },
+    {
+      "id": "r1-27",
+      "text": "A goose officiating a lakeside wedding and going wildly off script",
+      "brand": null
+    },
+    {
+      "id": "r1-28",
+      "text": "Frankenstein's monster getting fitted for a rental tux before prom",
+      "brand": null
+    },
+    {
+      "id": "r1-29",
+      "text": "A golden retriever testifying in small claims court about a missing sandwich",
+      "brand": null
+    },
+    {
+      "id": "r1-30",
+      "text": "A dungeon boss running mandatory onboarding for four new skeletons",
+      "brand": null
+    },
+    {
+      "id": "r1-31",
+      "text": "A caveman discovering the free sample table at a warehouse club",
+      "brand": null
+    },
+    {
+      "id": "r1-32",
+      "text": "Three pigeons staging a hostile takeover in a downtown boardroom",
+      "brand": null
+    },
+    {
+      "id": "r1-33",
+      "text": "A centaur in a spin class with nowhere to put the other two legs",
+      "brand": null
+    },
+    {
+      "id": "r1-34",
+      "text": "A fairy godmother running a phone repair kiosk at the mall",
+      "brand": null
+    },
+    {
+      "id": "r1-35",
+      "text": "A pizza delivery driver knocking on the door of an active volcano lair",
+      "brand": null
+    },
+    {
+      "id": "r1-36",
+      "text": "The Loch Ness Monster posing for a school picture day photographer",
+      "brand": null
+    },
+    {
+      "id": "r1-37",
+      "text": "A cruise ship captain confidently steering into a drive-thru car wash",
+      "brand": null
+    },
+    {
+      "id": "r1-38",
+      "text": "A possum playing dead to get out of a timeshare presentation",
+      "brand": null
+    },
+    {
+      "id": "r1-39",
+      "text": "A beaver pitching a dam to a deeply skeptical city zoning board",
+      "brand": null
+    },
+    {
+      "id": "r1-40",
+      "text": "A magician's rabbit filing a complaint with HR, top hat entered as evidence",
+      "brand": null
+    }
+  ],
+  "round2_twists": [
+    {
+      "id": "r2-01",
+      "text": "Someone's mom walks in right now.",
+      "brand": null
+    },
+    {
+      "id": "r2-02",
+      "text": "Gravity reverses for 10 seconds.",
+      "brand": null
+    },
+    {
+      "id": "r2-03",
+      "text": "HR arrives with a clipboard and a lanyard.",
+      "brand": null
+    },
+    {
+      "id": "r2-04",
+      "text": "Explain how this is actually a legal tax write-off.",
+      "brand": null
+    },
+    {
+      "id": "r2-05",
+      "text": "A tiny bystander suddenly steals the spotlight.",
+      "brand": null
+    },
+    {
+      "id": "r2-06",
+      "text": "Solve this using only something from a gas station.",
+      "brand": null
+    },
+    {
+      "id": "r2-07",
+      "text": "Pick the worst possible way to de-escalate this.",
+      "brand": null
+    },
+    {
+      "id": "r2-08",
+      "text": "Respond in the most aggressively polite way imaginable.",
+      "brand": null
+    },
+    {
+      "id": "r2-09",
+      "text": "A local news crew goes live from the scene.",
+      "brand": null
+    },
+    {
+      "id": "r2-10",
+      "text": "It was a surprise party all along. For the wrong person.",
+      "brand": null
+    },
+    {
+      "id": "r2-11",
+      "text": "The floor is now lava. Actual lava.",
+      "brand": null
+    },
+    {
+      "id": "r2-12",
+      "text": "This is now a musical. Somebody starts the big number.",
+      "brand": null
+    },
+    {
+      "id": "r2-13",
+      "text": "The power goes out. Only one thing is glowing.",
+      "brand": null
+    },
+    {
+      "id": "r2-14",
+      "text": "The manager has been standing behind them the whole time.",
+      "brand": null
+    },
+    {
+      "id": "r2-15",
+      "text": "Cut to one hour later. It got so much worse.",
+      "brand": null
+    },
+    {
+      "id": "r2-16",
+      "text": "The getaway vehicle arrives. It's a swan pedal boat.",
+      "brand": null
+    },
+    {
+      "id": "r2-17",
+      "text": "A toddler has been in charge this entire time.",
+      "brand": null
+    },
+    {
+      "id": "r2-18",
+      "text": "Whatever they were hiding falls out of their coat.",
+      "brand": null
+    },
+    {
+      "id": "r2-19",
+      "text": "Their biggest rival shows up in the exact same outfit.",
+      "brand": null
+    },
+    {
+      "id": "r2-20",
+      "text": "Everything shrinks three sizes. Nobody acknowledges it.",
+      "brand": null
+    },
+    {
+      "id": "r2-21",
+      "text": "It starts raining indoors. Only indoors.",
+      "brand": null
+    },
+    {
+      "id": "r2-22",
+      "text": "The fine print finally kicks in.",
+      "brand": null
+    },
+    {
+      "id": "r2-23",
+      "text": "A panel of judges holds up scorecards. The scores are brutal.",
+      "brand": null
+    },
+    {
+      "id": "r2-24",
+      "text": "The whole thing is now a live infomercial. Call now.",
+      "brand": null
+    },
+    {
+      "id": "r2-25",
+      "text": "A marching band cuts through. Nobody ordered a marching band.",
+      "brand": null
+    }
+  ],
+  "white_cards": {
+    "props": [
+      {
+        "id": "w-prop-01",
+        "text": "A leaf blower set to MAX",
+        "brand": null
+      },
+      {
+        "id": "w-prop-02",
+        "text": "A medieval trebuchet on a folding table",
+        "brand": null
+      },
+      {
+        "id": "w-prop-03",
+        "text": "The world's tiniest violin",
+        "brand": null
+      },
+      {
+        "id": "w-prop-04",
+        "text": "A haunted sourdough starter named Kevin",
+        "brand": null
+      },
+      {
+        "id": "w-prop-05",
+        "text": "A gas station hot dog on its ninth lap",
+        "brand": null
+      },
+      {
+        "id": "w-prop-06",
+        "text": "A shopping cart with one bad wheel",
+        "brand": null
+      },
+      {
+        "id": "w-prop-07",
+        "text": "An inflatable T. rex costume, half deflated",
+        "brand": null
+      },
+      {
+        "id": "w-prop-08",
+        "text": "A garden gnome holding a tiny subpoena",
+        "brand": null
+      },
+      {
+        "id": "w-prop-09",
+        "text": "A casserole nobody will claim",
+        "brand": null
+      },
+      {
+        "id": "w-prop-10",
+        "text": "A robot vacuum dragging one sock",
+        "brand": null
+      },
+      {
+        "id": "w-prop-11",
+        "text": "A 12-foot Halloween skeleton in July",
+        "brand": null
+      },
+      {
+        "id": "w-prop-12",
+        "text": "A single wet sock",
+        "brand": null
+      },
+      {
+        "id": "w-prop-13",
+        "text": "A kazoo, played with total sincerity",
+        "brand": null
+      },
+      {
+        "id": "w-prop-14",
+        "text": "A novelty oversized check for $11",
+        "brand": null
+      },
+      {
+        "id": "w-prop-15",
+        "text": "A ladder that is two feet too short",
+        "brand": null
+      },
+      {
+        "id": "w-prop-16",
+        "text": "A trampoline in a room with a low ceiling",
+        "brand": null
+      },
+      {
+        "id": "w-prop-17",
+        "text": "A pool noodle wielded like Excalibur",
+        "brand": null
+      },
+      {
+        "id": "w-prop-18",
+        "text": "A crockpot that has been on since Tuesday",
+        "brand": null
+      },
+      {
+        "id": "w-prop-19",
+        "text": "A piñata full of loose AA batteries",
+        "brand": null
+      },
+      {
+        "id": "w-prop-20",
+        "text": "A participation trophy the size of a fridge",
+        "brand": null
+      },
+      {
+        "id": "w-prop-21",
+        "text": "A fanny pack full of loose shredded cheese",
+        "brand": null
+      },
+      {
+        "id": "w-prop-22",
+        "text": "A wedding cake on a skateboard",
+        "brand": null
+      },
+      {
+        "id": "w-prop-23",
+        "text": "A grand piano on a fraying rope",
+        "brand": null
+      },
+      {
+        "id": "w-prop-24",
+        "text": "A \"Wet Floor\" sign used as a shield",
+        "brand": null
+      },
+      {
+        "id": "w-prop-25",
+        "text": "A jar of pickles nobody can open",
+        "brand": null
+      },
+      {
+        "id": "w-prop-26",
+        "text": "A foam finger that says #2",
+        "brand": null
+      },
+      {
+        "id": "w-prop-27",
+        "text": "A 40-pound bag of glitter with a small hole",
+        "brand": null
+      },
+      {
+        "id": "w-prop-28",
+        "text": "Forty lawn flamingos, arranged menacingly",
+        "brand": null
+      },
+      {
+        "id": "w-prop-29",
+        "text": "A bounce house tied to one small brick",
+        "brand": null
+      },
+      {
+        "id": "w-prop-30",
+        "text": "A motorized recliner going a steady 4 mph",
+        "brand": null
+      }
+    ],
+    "characters": [
+      {
+        "id": "w-char-01",
+        "text": "A suspiciously confident HOA president",
+        "brand": null
+      },
+      {
+        "id": "w-char-02",
+        "text": "A legally blind seagull",
+        "brand": null
+      },
+      {
+        "id": "w-char-03",
+        "text": "Three raccoons in a trench coat",
+        "brand": null
+      },
+      {
+        "id": "w-char-04",
+        "text": "A mall cop on a scooter with a dying battery",
+        "brand": null
+      },
+      {
+        "id": "w-char-05",
+        "text": "A goose with nothing left to lose",
+        "brand": null
+      },
+      {
+        "id": "w-char-06",
+        "text": "A substitute teacher wheeling in the TV cart",
+        "brand": null
+      },
+      {
+        "id": "w-char-07",
+        "text": "A birthday clown stuck in traffic",
+        "brand": null
+      },
+      {
+        "id": "w-char-08",
+        "text": "A toddler with a permanent marker",
+        "brand": null
+      },
+      {
+        "id": "w-char-09",
+        "text": "A squirrel who buried something important",
+        "brand": null
+      },
+      {
+        "id": "w-char-10",
+        "text": "A dad guarding the thermostat",
+        "brand": null
+      },
+      {
+        "id": "w-char-11",
+        "text": "An aunt with a business opportunity",
+        "brand": null
+      },
+      {
+        "id": "w-char-12",
+        "text": "A camp counselor with an acoustic guitar",
+        "brand": null
+      },
+      {
+        "id": "w-char-13",
+        "text": "A magician who is clearly improvising",
+        "brand": null
+      },
+      {
+        "id": "w-char-14",
+        "text": "A Renaissance Faire blacksmith on lunch break",
+        "brand": null
+      },
+      {
+        "id": "w-char-15",
+        "text": "A horse who knows what you did",
+        "brand": null
+      },
+      {
+        "id": "w-char-16",
+        "text": "A notary public, sprinting",
+        "brand": null
+      },
+      {
+        "id": "w-char-17",
+        "text": "A referee from a completely different sport",
+        "brand": null
+      },
+      {
+        "id": "w-char-18",
+        "text": "A wedding DJ who won't read the room",
+        "brand": null
+      },
+      {
+        "id": "w-char-19",
+        "text": "A grandpa asleep in a moving golf cart",
+        "brand": null
+      },
+      {
+        "id": "w-char-20",
+        "text": "A cat who pushed it off the table on purpose",
+        "brand": null
+      },
+      {
+        "id": "w-char-21",
+        "text": "A pigeon wearing someone's wedding ring",
+        "brand": null
+      },
+      {
+        "id": "w-char-22",
+        "text": "A mime trapped in an actual box",
+        "brand": null
+      },
+      {
+        "id": "w-char-23",
+        "text": "A yellow belt with black belt confidence",
+        "brand": null
+      },
+      {
+        "id": "w-char-24",
+        "text": "A tour guide making everything up",
+        "brand": null
+      },
+      {
+        "id": "w-char-25",
+        "text": "A very small dog with a very large stick",
+        "brand": null
+      },
+      {
+        "id": "w-char-26",
+        "text": "A barbershop quartet missing one guy",
+        "brand": null
+      },
+      {
+        "id": "w-char-27",
+        "text": "A crossing guard with unchecked power",
+        "brand": null
+      },
+      {
+        "id": "w-char-28",
+        "text": "An emotional support peacock",
+        "brand": null
+      },
+      {
+        "id": "w-char-29",
+        "text": "A statue that definitely just moved",
+        "brand": null
+      },
+      {
+        "id": "w-char-30",
+        "text": "A beekeeper who forgot the suit",
+        "brand": null
+      }
+    ],
+    "corporate_mundane": [
+      {
+        "id": "w-corp-01",
+        "text": "A 47-slide strategy consultant deck",
+        "brand": null
+      },
+      {
+        "id": "w-corp-02",
+        "text": "An expired 2019 wholesale club coupon",
+        "brand": null
+      },
+      {
+        "id": "w-corp-03",
+        "text": "An aggressively motivational job-site post",
+        "brand": null
+      },
+      {
+        "id": "w-corp-04",
+        "text": "A reply-all sent to 4,000 people",
+        "brand": null
+      },
+      {
+        "id": "w-corp-05",
+        "text": "A 3-hour meeting called \"Quick Sync\"",
+        "brand": null
+      },
+      {
+        "id": "w-corp-06",
+        "text": "A printer that smells fear",
+        "brand": null
+      },
+      {
+        "id": "w-corp-07",
+        "text": "A passive-aggressive note signed \"Management\"",
+        "brand": null
+      },
+      {
+        "id": "w-corp-08",
+        "text": "The Mandatory Fun Committee",
+        "brand": null
+      },
+      {
+        "id": "w-corp-09",
+        "text": "An unpaid intern carrying nine iced coffees",
+        "brand": null
+      },
+      {
+        "id": "w-corp-10",
+        "text": "A regional manager named Doug",
+        "brand": null
+      },
+      {
+        "id": "w-corp-11",
+        "text": "An org chart with one name scratched out",
+        "brand": null
+      },
+      {
+        "id": "w-corp-12",
+        "text": "A lanyard with 14 expired badges",
+        "brand": null
+      },
+      {
+        "id": "w-corp-13",
+        "text": "A standing desk stuck at maximum height",
+        "brand": null
+      },
+      {
+        "id": "w-corp-14",
+        "text": "A slideshow with a star-wipe transition",
+        "brand": null
+      },
+      {
+        "id": "w-corp-15",
+        "text": "A performance review written in crayon",
+        "brand": null
+      },
+      {
+        "id": "w-corp-16",
+        "text": "A potluck sign-up sheet that is all chips",
+        "brand": null
+      },
+      {
+        "id": "w-corp-17",
+        "text": "A cease and desist written in a clown font",
+        "brand": null
+      },
+      {
+        "id": "w-corp-18",
+        "text": "A calendar invite with no agenda, from HR",
+        "brand": null
+      },
+      {
+        "id": "w-corp-19",
+        "text": "A coupon binder thicker than a phone book",
+        "brand": null
+      },
+      {
+        "id": "w-corp-20",
+        "text": "A pharmacy receipt nine feet long",
+        "brand": null
+      },
+      {
+        "id": "w-corp-21",
+        "text": "A warranty that expired this morning",
+        "brand": null
+      },
+      {
+        "id": "w-corp-22",
+        "text": "80 feet of unread terms and conditions",
+        "brand": null
+      },
+      {
+        "id": "w-corp-23",
+        "text": "A vending machine holding a bag by one corner",
+        "brand": null
+      },
+      {
+        "id": "w-corp-24",
+        "text": "Microwaved fish in the shared break room",
+        "brand": null
+      },
+      {
+        "id": "w-corp-25",
+        "text": "A two-factor code that just expired",
+        "brand": null
+      },
+      {
+        "id": "w-corp-26",
+        "text": "An \"Employee of the Month\" plaque from 2009",
+        "brand": null
+      },
+      {
+        "id": "w-corp-27",
+        "text": "A loyalty punch card, one punch short",
+        "brand": null
+      },
+      {
+        "id": "w-corp-28",
+        "text": "A whiteboard that says DO NOT ERASE (2017)",
+        "brand": null
+      },
+      {
+        "id": "w-corp-29",
+        "text": "A spreadsheet named FINAL_v9_REAL_final",
+        "brand": null
+      },
+      {
+        "id": "w-corp-30",
+        "text": "A suggestion box that is clearly a shredder",
+        "brand": null
+      }
+    ],
+    "escalations": [
+      {
+        "id": "w-esc-01",
+        "text": "Duct tape and pure denial",
+        "brand": null
+      },
+      {
+        "id": "w-esc-02",
+        "text": "A fog machine nobody can turn off",
+        "brand": null
+      },
+      {
+        "id": "w-esc-03",
+        "text": "A fire drill nobody planned",
+        "brand": null
+      },
+      {
+        "id": "w-esc-04",
+        "text": "A surprise bagpipe solo",
+        "brand": null
+      },
+      {
+        "id": "w-esc-05",
+        "text": "A slow clap that gets out of hand",
+        "brand": null
+      },
+      {
+        "id": "w-esc-06",
+        "text": "An ice cream truck playing ominous music",
+        "brand": null
+      },
+      {
+        "id": "w-esc-07",
+        "text": "An extremely confident wrong answer",
+        "brand": null
+      },
+      {
+        "id": "w-esc-08",
+        "text": "A flash mob with only two people",
+        "brand": null
+      },
+      {
+        "id": "w-esc-09",
+        "text": "Bees. So many bees.",
+        "brand": null
+      },
+      {
+        "id": "w-esc-10",
+        "text": "A conga line with no exit strategy",
+        "brand": null
+      },
+      {
+        "id": "w-esc-11",
+        "text": "Indoor fireworks, loosely supervised",
+        "brand": null
+      },
+      {
+        "id": "w-esc-12",
+        "text": "An avalanche of ball pit balls",
+        "brand": null
+      },
+      {
+        "id": "w-esc-13",
+        "text": "A domino chain of 300 folding chairs",
+        "brand": null
+      },
+      {
+        "id": "w-esc-14",
+        "text": "A confetti cannon with a hair trigger",
+        "brand": null
+      },
+      {
+        "id": "w-esc-15",
+        "text": "A sudden, unanimous standing ovation",
+        "brand": null
+      },
+      {
+        "id": "w-esc-16",
+        "text": "A dramatic slow-motion walk away",
+        "brand": null
+      },
+      {
+        "id": "w-esc-17",
+        "text": "A sinkhole, right on schedule",
+        "brand": null
+      },
+      {
+        "id": "w-esc-18",
+        "text": "A stampede of off-leash corgis",
+        "brand": null
+      },
+      {
+        "id": "w-esc-19",
+        "text": "An office chair race down a parking ramp",
+        "brand": null
+      },
+      {
+        "id": "w-esc-20",
+        "text": "A zipline with no clear ending",
+        "brand": null
+      },
+      {
+        "id": "w-esc-21",
+        "text": "A group hug that will not end",
+        "brand": null
+      },
+      {
+        "id": "w-esc-22",
+        "text": "A karaoke machine stuck on one power ballad",
+        "brand": null
+      },
+      {
+        "id": "w-esc-23",
+        "text": "A runaway parade balloon, losing altitude",
+        "brand": null
+      },
+      {
+        "id": "w-esc-24",
+        "text": "A hot air balloon landing in the wrong yard",
+        "brand": null
+      },
+      {
+        "id": "w-esc-25",
+        "text": "A dance-off nobody can politely leave",
+        "brand": null
+      },
+      {
+        "id": "w-esc-26",
+        "text": "A foam party in a carpeted room",
+        "brand": null
+      },
+      {
+        "id": "w-esc-27",
+        "text": "A standoff over the last donut",
+        "brand": null
+      },
+      {
+        "id": "w-esc-28",
+        "text": "A trapdoor nobody mentioned",
+        "brand": null
+      },
+      {
+        "id": "w-esc-29",
+        "text": "A spotlight that follows the wrong person",
+        "brand": null
+      },
+      {
+        "id": "w-esc-30",
+        "text": "A countdown clock nobody set",
+        "brand": null
+      }
+    ]
+  }
+}

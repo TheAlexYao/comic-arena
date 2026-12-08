@@ -1,0 +1,64 @@
+import "server-only";
+import { GetObjectCommand, PutObjectCommand, S3Client } from "@aws-sdk/client-s3";
+
+// Rendered panels, round records and published comics live in the Amplify-connected S3 bucket
+// (BUCKET_NAME / BUCKET_REGION come from the `s3` integration). With no bucket (a fresh local clone),
+// everything falls back to memory and data URLs so the game still plays end to end.
+
+const Bucket = process.env.BUCKET_NAME;
+let client: S3Client | undefined;
+const s3 = () => (client ??= new S3Client({ region: process.env.BUCKET_REGION || process.env.AWS_REGION || "us-east-1" }));
+
+const memory = new Map<string, { body: Buffer; type: string }>();
+
+export const hasBucket = () => Boolean(Bucket);
+
+/** Keys the media route is allowed to serve. Everything else stays private. */
+export const MEDIA_KEY = /^panels\/[a-z0-9-]{8,40}\/r[12]-(a|b)\.(png|jpg|webp)$/;
+
+export async function putObject(key: string, body: Buffer, type: string): Promise<void> {
+  if (!Bucket) {
+    memory.set(key, { body, type });
+    return;
+  }
+  await s3().send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: type, CacheControl: "public, max-age=31536000, immutable" }));
+}
+
+export async function getObject(key: string): Promise<{ body: Buffer; type: string } | null> {
+  if (!Bucket) return memory.get(key) ?? null;
+  try {
+    const out = await s3().send(new GetObjectCommand({ Bucket, Key: key }));
+    const bytes = await out.Body?.transformToByteArray();
+    if (!bytes) return null;
+    return { body: Buffer.from(bytes), type: out.ContentType || "application/octet-stream" };
+  } catch (e) {
+    const name = (e as { name?: string }).name;
+    if (name === "NoSuchKey" || name === "NotFound") return null;
+    throw e;
+  }
+}
+
+/** Store a media file and return the URL the browser uses for it. */
+export async function putMedia(key: string, body: Buffer, type: string): Promise<string> {
+  await putObject(key, body, type);
+  return Bucket ? `/api/media/${key}` : `data:${type};base64,${body.toString("base64")}`;
+}
+
+export async function putJson(key: string, value: unknown): Promise<void> {
+  await putObject(key, Buffer.from(JSON.stringify(value)), "application/json");
+}
+
+export async function getJson<T>(key: string): Promise<T | null> {
+  const obj = await getObject(key);
+  return obj ? (JSON.parse(obj.body.toString("utf8")) as T) : null;
+}
+
+/** Read a media file back from the URL putMedia returned (used to feed Canon Panel 1 into Round 2). */
+export async function readMediaUrl(url: string): Promise<{ body: Buffer; type: string } | null> {
+  if (url.startsWith("data:")) {
+    const m = /^data:([^;]+);base64,(.*)$/.exec(url);
+    return m ? { type: m[1], body: Buffer.from(m[2], "base64") } : null;
+  }
+  const key = url.replace(/^\/api\/media\//, "");
+  return MEDIA_KEY.test(key) ? getObject(key) : null;
+}

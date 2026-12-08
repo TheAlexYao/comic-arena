@@ -1,0 +1,158 @@
+import { dealHand, findBlack, findWhite } from "@/lib/deck";
+import { judge, rivalMove } from "@/lib/server/bedrock";
+import { renderPanel, type ImageRef } from "@/lib/server/gemini";
+import { panelPrompt } from "@/lib/server/prompts";
+import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
+import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
+import type { PanelResult, RoundResult, Scores } from "@/lib/types";
+
+// One round of the Comedy Showdown. Everything that can run at once does:
+//   player panel render ──────────────┐
+//   rival move -> rival panel render ─┴-> Comic Critic (vision) -> stored round result
+export const maxDuration = 60;
+
+const MATCH_ID = /^[a-z0-9-]{8,40}$/;
+const MAX_SKETCH_BYTES = 1_500_000;
+const ext = (type: string) => (type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png");
+
+interface Body {
+  matchId?: string;
+  round?: number;
+  blackCardId?: string;
+  twistCardId?: string | null;
+  whiteCardId?: string | null;
+  handIds?: string[];
+  bubble?: string;
+  sketch?: string | null;
+}
+
+const bad = (message: string, status = 400) => Response.json({ error: message }, { status });
+
+export async function POST(req: Request) {
+  let body: Body;
+  try {
+    body = (await req.json()) as Body;
+  } catch {
+    return bad("Send JSON.");
+  }
+
+  const matchId = String(body.matchId ?? "");
+  const round = body.round === 2 ? 2 : body.round === 1 ? 1 : null;
+  if (!MATCH_ID.test(matchId) || !round) return bad("Missing match id or round.");
+  const bubble = String(body.bubble ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
+  const white = body.whiteCardId ? findWhite(body.whiteCardId) : undefined;
+  if (body.whiteCardId && !white) return bad("Unknown White Card.");
+
+  let sketch: ImageRef | null = null;
+  if (body.sketch) {
+    const m = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/.exec(body.sketch);
+    if (!m) return bad("Sketch must be a PNG, JPEG or WebP data URL.");
+    const buf = Buffer.from(m[2], "base64");
+    if (buf.length > MAX_SKETCH_BYTES) return bad("Sketch is too large.", 413);
+    sketch = { type: `image/${m[1]}`, body: buf };
+  }
+
+  // Round 1 names its Black Card; Round 2 builds on the stored Round 1 result, so the canon cannot be faked.
+  let blackCard: string;
+  let twist: string | null = null;
+  let canonUrl: string | null = null;
+  let canon: ImageRef | null = null;
+  if (round === 1) {
+    const card = body.blackCardId ? findBlack(body.blackCardId, 1) : undefined;
+    if (!card) return bad("Unknown Black Card.");
+    blackCard = card.text;
+  } else {
+    const twistCard = body.twistCardId ? findBlack(body.twistCardId, 2) : undefined;
+    if (!twistCard) return bad("Unknown Twist Card.");
+    const r1 = await getJson<RoundResult>(`rounds/${matchId}/r1.json`);
+    if (!r1) return bad("Round 1 for this match was not found. Start a new match.", 409);
+    blackCard = r1.blackCard;
+    twist = twistCard.text;
+    canonUrl = r1[r1.winner].imageUrl;
+    canon = await readMediaUrl(canonUrl);
+    if (!canon) return bad("Canon Panel 1 could not be loaded. Start a new match.", 409);
+  }
+
+  const ip = clientIp(req);
+  const budget = takeRound(ip);
+  if (!budget.ok) {
+    return Response.json(
+      { error: `The presses need a breather. You can play another round in about ${Math.ceil(budget.retryAfterSec / 60)} min.` },
+      { status: 429, headers: { "retry-after": String(budget.retryAfterSec) } },
+    );
+  }
+
+  const t0 = Date.now();
+  const timings: Record<string, number> = {};
+  const degraded: string[] = [];
+  const mark = (k: string) => (timings[k] = Date.now() - t0);
+  const canonRefs = canon ? [canon] : [];
+
+  try {
+    // Player panel starts right away.
+    const playerRender = renderPanel(
+      panelPrompt({ round, blackCard, twist, whiteCard: white?.text ?? null, bubble, hasSketch: Boolean(sketch) }),
+      sketch ? [...canonRefs, sketch] : canonRefs,
+    ).then((p) => (mark("playerPanel"), p));
+
+    // Rival picks from its own hand (never the player's cards), then renders.
+    const rivalHand = dealHand([...(body.handIds ?? []), ...(white ? [white.id] : [])]);
+    const rivalPromise = rivalMove({ blackCard, twist, hand: rivalHand }).then((m) => (mark("rivalMove"), m));
+    const rivalRender = rivalPromise.then((m) =>
+      renderPanel(panelPrompt({ round, blackCard, twist, whiteCard: m.card.text, bubble: m.bubble, hasSketch: false, gag: m.gag }), canonRefs).then(
+        (p) => (mark("rivalPanel"), p),
+      ),
+    );
+
+    // If one render fails, Promise.all rejects at once; keep the other from surfacing as an unhandled rejection.
+    playerRender.catch(() => {});
+    rivalRender.catch(() => {});
+    const [pa, pb, rival] = await Promise.all([playerRender, rivalRender, rivalPromise]);
+
+    const base = `${matchId}/r${round}`;
+    const uploads = Promise.all([
+      putMedia(`panels/${base}-a.${ext(pa.type)}`, pa.body, pa.type),
+      putMedia(`panels/${base}-b.${ext(pb.type)}`, pb.body, pb.type),
+    ]);
+
+    const verdict = await judge({
+      blackCard,
+      twist,
+      a: { image: pa, bubble, whiteCard: white?.text ?? null, sketched: Boolean(sketch) },
+      b: { image: pb, bubble: rival.bubble, whiteCard: rival.card.text, sketched: false },
+    });
+    mark("critic");
+    if (verdict.degraded) degraded.push("critic");
+
+    const [urlA, urlB] = await uploads;
+    mark("total");
+
+    const multiplier = round === 2 ? 1.5 : 1;
+    const withBonus = (s: Scores, played: boolean): Scores => (played ? { ...s, bonus: 5, total: s.total + 5 } : s);
+    verdict.a = withBonus(verdict.a, Boolean(white));
+    verdict.b = withBonus(verdict.b, true);
+    const a: PanelResult = { side: "a", who: "YOU", imageUrl: urlA, bubble, whiteCard: white?.text ?? null, scores: verdict.a };
+    const b: PanelResult = { side: "b", who: "AI RIVAL", imageUrl: urlB, bubble: rival.bubble, whiteCard: rival.card.text, gag: rival.gag, scores: verdict.b };
+    const result: RoundResult = {
+      matchId,
+      round,
+      multiplier,
+      blackCard,
+      twistCard: twist,
+      a,
+      b,
+      winner: a.scores.total >= b.scores.total ? "a" : "b",
+      roast: verdict.roast,
+      canonImageUrl: canonUrl,
+      timings,
+      degraded,
+    };
+    await putJson(`rounds/${matchId}/r${round}.json`, result);
+    console.info(`[round] ${matchId} r${round} ${JSON.stringify(timings)} models=${pa.model},${pb.model} degraded=${degraded.join(",") || "none"}`);
+    return Response.json(result, { headers: { "x-rounds-remaining": String(budget.remaining) } });
+  } catch (e) {
+    refundRound(ip);
+    console.error("[round] failed:", (e as Error).message);
+    return bad("The printing press jammed while inking your panel. Hit TRY AGAIN.", 502);
+  }
+}

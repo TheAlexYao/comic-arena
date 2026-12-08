@@ -136,3 +136,22 @@ POST /api/comic -> 200 {"url":"/comic/<match-id>"}
 GET /comic/<match-id> -> 200
 GET /api/media/panels/<match-id>/r1-a.jpg -> 200 (974 KB, served from S3)
 ```
+
+### 6. Final preview deployment for Slice 1
+
+After an independent code review (Codex), the round API was hardened and redeployed. The same live checks passed again, plus the new guards:
+
+```text
+$ aws amplifygen3 deploy --profile default --region us-east-1
+DeploymentID 7ox3cwbvkx created in Environment preview!
+  ✓ Deployment succeeded! (22s)
+  Visit:    https://preview-c624--comic-arena.amplify.app
+✓ https://preview-c624--comic-arena.amplify.app answers 200
+
+POST /api/duel/round r1 -> 200 in 12.7s
+POST /api/duel/round r2 -> 200 in 12.0s
+POST /api/comic -> 200, GET /comic/<match-id> -> 200
+malformed hand / bubble / sketch -> 400 before any model call
+same round asked twice -> 200 in 0.2s with the stored result (no second render)
+round after the comic is published -> 409
+```

@@ -227,3 +227,42 @@ POST /api/comic -> 200, GET /comic/<id> -> 200, panel image from S3 -> 200
 Server log: models=gemini-nano-banana-3,gemini-nano-banana-3 for both rounds, degraded=none, lastWord=critic
 Headless Chromium on production at 390x844: Step 1 fits (scrollHeight = innerHeight), zero console errors
 ```
+
+### 10. Comedy Brain on Gemini 4, "Yes, And..." staging and the ✨ IDEA chip (2026-12-08)
+
+Every joke the game writes (Rival move, Critic scores and roast, narrator captions, Round 2 lines, the strip's last word, and the new staging boost and IDEA suggestions) now comes from `lib/server/comedy.ts` under one anti-pun style guide. The Critic and last word run on `gemini-4-neon`; the boost, Rival and IDEA calls run on `gemini-4-hydrogen` for speed; every chain falls back to the pinned Bedrock model (`comic_ai`, unchanged). Three Codex reviews: 3 findings, then none, then 2 minor; all fixed.
+
+The first preview smoke test showed the Amplify gateway cuts off a response that sends nothing for about 25 seconds (a sleep probe returned `504` at 25.2s for a 27s handler, and the handler still finished). Rounds with the Gemini Critic take 22-25 seconds, so the round answer now streams whitespace every 4 seconds before its JSON; the same probe with heartbeats returned `200` after 40 seconds.
+
+```text
+$ aws amplifygen3 deploy -e preview --profile default --region us-east-1
+DeploymentID 67jk14f3o6 created in Environment preview!
+  ✓ Deployment succeeded! (21s)
+✓ https://preview-c624--comic-arena.amplify.app answers 200
+
+Scripted match against preview (raccoon jetpack card, "A fog machine nobody can turn off", bubble "Nobody panic, I have a permit"):
+POST /api/duel/idea x3 -> 200 in 3.3-4.6s, model gemini-4-hydrogen
+  "Do we bill this to Parks or Aviation?"
+POST /api/duel/idea with an unknown card id or free text as the card -> 400
+POST /api/duel/round r1 -> 200 in 21.8s, degraded []
+  models: playerBoost + rivalMove gemini-4-hydrogen, critic gemini-4-neon, both panels gemini-nano-banana-3
+  timings: rivalMove 2.5s, playerBoost 3.5s, panels 9.2s, critic 21.4s
+  captions: "THE PERMIT ONLY COVERED FOURTEEN MINUTES OF LIGHT MIST." / "THE FOURTH-FLOOR WASPS WERE STILL ON BACKORDER."
+  Rival bubble: "Release the third-floor bees."
+POST /api/duel/round r2 (freestyle sketch, bubble "fishy fingers") -> 200 in 23.8s, degraded []
+POST /api/comic -> 200 in 9.8s, last word from gemini-4-neon:
+  "The Mayor keeping a spare jetpack behind the podium suggests this is not the first raccoon to breach the chamber."
+
+Headless Chromium at 390x844, Step 2: the IDEA chip sits inside the speech bubble field, page scrollHeight = innerHeight = 844,
+  a tap fills the bubble in 33-69ms because the next idea is fetched ahead of time, zero console errors
+
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID z9nm2tgslo created in Environment production!
+  ✓ Deployment succeeded! (21s)
+✓ https://comic-arena.amplify.app answers 200
+
+GET / -> 200, GET /play -> 200, GET /comic/prod-81b01799-919c-4631-8 -> 200
+POST /api/duel/idea x3 -> 200 in 2.7-3.1s, x-comedy-model gemini-4-hydrogen
+  "It's a load-bearing folding table."
+POST /api/duel/idea with an unknown card id -> 400
+```

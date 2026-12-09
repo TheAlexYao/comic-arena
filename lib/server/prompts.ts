@@ -10,6 +10,16 @@ const bubbleRule = (bubble: string) =>
     ? `Include exactly one speech bubble, spoken by the main character, containing exactly this text with correct spelling and punctuation: "${bubble}". Letter it in clean, legible comic lettering.`
     : "Do not include any speech bubbles or lettering. Tell the joke purely through the drawing: poses, expressions and the visual gag.";
 
+// Round 2 gets a fresh camera so Panel 2 never reads as a copy of Panel 1 (a player's sketch overrides it).
+const CAMERAS = [
+  "a tight close-up on the main character's reaction, the new arrival or object filling the foreground",
+  "a low-angle shot looking up at the action, with the background seen from a new side of the room",
+  "a reverse angle from behind the other characters, looking back at the main character",
+  "a wide shot from across the room that shows the whole chaotic scene",
+  "a dramatic high-angle shot looking down on the scene",
+];
+const pickCamera = () => CAMERAS[Math.floor(Math.random() * CAMERAS.length)];
+
 /** What fills the card's blank, as words for the image model. */
 const filler = (fill: string | null, hasSketch: boolean) =>
   fill ?? (hasSketch ? "[WHATEVER THE PLAYER DREW IN THEIR SKETCH]" : "[an absurd surprise of your choosing that reads instantly in a drawing]");
@@ -45,9 +55,10 @@ export function panelPrompt(opts: {
     lines.push(
       `This is PANEL 2 of a two-panel comic strip. The first attached image is CANON PANEL 1, which showed: "${panelOne}"`,
       `Panel 2 is the next beat of that same story and must land this, clearly and visibly: "${joke}"`,
-      "Continuity: keep the same main characters, their outfits, the setting and the art style from Canon Panel 1 so the strip reads as one story.",
-      "Staging: dramatically advance the action. Change the characters' poses and facial expressions, and use a different camera angle and framing (for example a close-up, a low angle, a wide shot or a reverse angle). Never freeze, trace or copy-paste Panel 1's pose or layout; this is a new moment a few seconds later, and something has clearly happened.",
+      "Continuity: use Canon Panel 1 only as a character and style reference sheet. Keep the same main characters, their outfits, the setting and the art style so the strip reads as one story. Do not edit or repaint Panel 1: draw a brand-new image.",
+      "Staging: dramatically advance the action. Change the characters' poses and facial expressions, and move the camera. Never freeze, trace or copy-paste Panel 1's pose, layout or camera position; this is a new moment a few seconds later, and something has clearly happened.",
     );
+    if (!hasSketch) lines.push(`Camera for this panel: ${pickCamera()}.`);
   } else {
     lines.push(`The joke this panel must land, as one clear moment: "${joke}"`);
   }

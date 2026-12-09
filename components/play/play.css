@@ -28,6 +28,7 @@
 /* the two turn steps share one stage; the hidden one stays mounted so the sketch survives a trip back to the cards */
 .play [hidden] { display: none !important; }
 .play .bar > .ctl.compact { display: none; }
+.play.on-draw { padding-bottom: 12px; }
 .play .step { position: relative; z-index: 2; max-width: 1240px; margin: 6px auto 0; }
 
 /* cards shared by both steps */

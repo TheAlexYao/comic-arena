@@ -174,3 +174,30 @@ Headless Chromium, full 2-round match, 1280x800 and 390x844: zero console errors
   Step 1 shows all 3 cards, FREESTYLE and DRAW THIS without scrolling;
   Step 2 fits pad, tools, speech bubble and LOCK IN! in the screen (scrollHeight = innerHeight)
 ```
+
+### 8. Narrator caption boxes and a tailored Round 2 (2026-12-08)
+
+Every panel now carries a yellow narrator caption box, and Round 2 continues Canon Panel 1's own story instead of dealing a random Plot Twist card. The Critic writes both in the same single judging reply, so there is no extra model call. Reviewed by Codex (3 minor findings, all fixed), then deployed to `preview` only:
+
+```text
+$ aws amplifygen3 deploy -e preview --profile default --region us-east-1
+DeploymentID h9q6d5p4tc created in Environment preview!
+  ✓ Deployment succeeded! (23s)
+✓ https://preview-c624--comic-arena.amplify.app answers 200
+
+Scripted round against the live URL (Round 1 freestyle with no speech bubble):
+POST /api/duel/round r1 -> 200 in 14.3s, blindOrder "ba", degraded []
+  nextPrompt: "FIVE SECONDS LATER, the guard spots the bees, shouting _____"
+  silent panel caption: "Grandma pushes a golden alpaca in a stroller through the museum."
+POST /api/duel/round r2 with fake prompt fields in the body -> 200 in 12.7s
+  twistCard equals the stored Round 1 nextPrompt (the fake text was ignored)
+POST /api/comic -> 200, GET /comic/<id> -> 200 with both captions rendered
+GET /comic/f457309a-381e-457a-ad33-1f78755d8753 (stored before captions) -> 200, fallback captions, no console errors
+
+Headless Chromium, two full 2-round matches through the UI (1280x800 and 390x844):
+  Round 1 blank-speech-bubble turn captioned from the drawing; Round 2 slam, Step 1 card and server
+  prompt all show the same continuation; blind order seen as both "ab" and "ba"
+  Step 1 and Step 2 fit 390x844 in both rounds (scrollHeight = innerHeight); Round 2 Step 1 fits 1280x800
+  PLAY THE STRIP: narrator caption types first, then the speech bubble; DOWNLOAD PNG includes both captions
+  zero console errors
+```

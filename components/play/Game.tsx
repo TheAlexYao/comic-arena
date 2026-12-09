@@ -53,6 +53,7 @@ export default function Game() {
   const [error, setError] = useState<string | null>(null);
   const [doodle, setDoodle] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
+  const [thinking, setThinking] = useState(false);
   const pad = useRef<SketchPadHandle>(null);
   const [sent, setSent] = useState<Payload | null>(null);
   const advanced = useRef(false);
@@ -85,6 +86,29 @@ export default function Game() {
     sfx("flip");
     pop("Second thoughts? The clock waits while you shop.");
     setPhase("pick");
+  };
+
+  // ✨ IDEA: one deadpan speech bubble from the Comedy Brain. Optional; the player can keep it, edit it or tap again.
+  const getIdea = async () => {
+    if (thinking || locked) return;
+    sfx("pick");
+    setThinking(true);
+    try {
+      const res = await fetch("/api/duel/idea", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ round, blackCardId: black.id, whiteCardId: picked, matchId }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok || typeof json.bubble !== "string") throw new Error(json.error || "No idea came back.");
+      setBubble(json.bubble.slice(0, 70));
+      sfx("pop");
+      pop("Yours if you want it. Edit it, keep it, or tap IDEA again.");
+    } catch (e) {
+      pop(e instanceof Error && e.message !== "Failed to fetch" && !e.message.startsWith("No idea") ? e.message : "The idea department went quiet. Write your own, or leave it blank.");
+    } finally {
+      setThinking(false);
+    }
   };
 
   const send = useCallback(async (body: Payload) => {
@@ -298,6 +322,9 @@ export default function Game() {
                       <span>SPEECH BUBBLE</span>
                       <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => setBubble(e.target.value)} />
                       <em>{bubble.length}/70</em>
+                      <button type="button" className={`idea${thinking ? " busy" : ""}`} onClick={getIdea} disabled={locked || thinking} aria-label="Suggest a speech bubble idea">
+                        <span aria-hidden="true">✨</span> {thinking ? "…" : "IDEA"}
+                      </button>
                     </label>
                     <button type="button" className="gold lock" onClick={() => lockIn(true)} disabled={locked || phase !== "draw"}>LOCK IN!</button>
                   </div>

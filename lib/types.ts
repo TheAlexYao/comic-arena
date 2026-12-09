@@ -15,6 +15,7 @@ export interface PanelResult {
   bubble: string;
   whiteCard: string | null;
   gag?: string;
+  boost?: string; // player panel: the Comedy Brain's "Yes, And..." staging added on top of the player's idea
   narrator: string; // the yellow Narrator Caption Box line (strips stored before captions get a fallback on read)
   scores: Scores;
 }
@@ -32,7 +33,8 @@ export interface RoundResult {
   roast: string;
   canonImageUrl: string | null; // Round 2 only: the Canon Panel 1 it built on
   timings: Record<string, number>;
-  degraded: string[]; // services that fell back (for example "critic")
+  models?: Record<string, string>; // which model wrote or drew each part (playerBoost, rivalMove, critic, playerPanel, rivalPanel)
+  degraded: string[]; // services that fell back to a canned line (for example "critic")
   blindOrder?: "ab" | "ba"; // the order the Critic saw the panels in, as anonymous ENTRY 1 and ENTRY 2
 }
 

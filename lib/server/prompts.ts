@@ -47,8 +47,9 @@ export function panelPrompt(opts: {
   bubble: string;
   hasSketch: boolean;
   gag?: string;
+  boost?: string; // the Comedy Brain's "Yes, And..." staging for the player's own panel
 }): string {
-  const { round, card, panelOne, fill, bubble, hasSketch, gag } = opts;
+  const { round, card, panelOne, fill, bubble, hasSketch, gag, boost } = opts;
   const joke = jokeLine(card, fill, hasSketch);
   const lines: string[] = [];
   if (round === 2) {
@@ -65,6 +66,12 @@ export function panelPrompt(opts: {
   if (fill) lines.push(`"${fill}" fills the blank: make it prominent and central to the joke.`);
   else if (hasSketch) lines.push("Freestyle: the player's own drawing fills the blank. Look at their sketch to see what it is and make it the punchline.");
   if (gag) lines.push(`Visual gag to stage: ${gag}`);
+  if (boost) {
+    lines.push(
+      `Cartoonist direction ("yes, and": layer this on top of the player's idea, never replace it): ${boost}`,
+      `LOCKED: the player's idea comes first. ${hasSketch ? "Keep the sketch's composition, poses and drawn gag exactly where they are. " : ""}${bubble ? `The speech bubble text stays exactly "${bubble}", word for word; the direction above never changes or adds lettering.` : "Add no lettering at all; the direction above never adds text."}`,
+    );
+  }
   if (hasSketch) {
     lines.push(
       `The ${round === 2 ? "second" : "attached"} image is the player's rough sketch. Treat its layout, poses and visual gag as the primary staging blueprint for this panel: keep where things are, how characters stand and what the gag is, then redraw everything as finished comic art. Never copy the scribbly line quality or the paper.${round === 2 ? " For staging, the sketch outranks Canon Panel 1; Canon Panel 1 only sets the characters, outfits, setting and style." : ""}`,

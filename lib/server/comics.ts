@@ -1,6 +1,6 @@
 import "server-only";
 import { panelCaption } from "@/lib/narrator";
-import { lastWord } from "@/lib/server/bedrock";
+import { stripClosing } from "@/lib/server/comedy";
 import { panelStory } from "@/lib/server/prompts";
 import { getJson, putJson, readMediaUrl } from "@/lib/server/storage";
 import type { ComicRecord, PanelResult, RoundResult } from "@/lib/types";
@@ -20,13 +20,10 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
   const rival = r1.b.scores.total + Math.round(r2.b.scores.total * r2.multiplier);
   // The Critic signs off looking only at the two canon panels, so the line never mentions a cut panel.
   const images = await Promise.all(canon.map((p) => readMediaUrl(p.imageUrl).catch(() => null)));
-  const sign = await lastWord({
-    stories: [
-      `${panelStory(r1.blackCard, canon[0].whiteCard, "Panel 1")} (Narrator caption: ${canon[0].narrator})`,
-      `${panelStory(r2.twistCard ?? "", canon[1].whiteCard, "Panel 2")} (Narrator caption: ${canon[1].narrator})`,
-    ],
-    images: [images[0], images[1]],
-    bubbles: [canon[0].bubble, canon[1].bubble],
+  const sign = await stripClosing({
+    blackCard: r1.blackCard,
+    p1: { story: `${panelStory(r1.blackCard, canon[0].whiteCard, "Panel 1")} (Narrator caption: ${canon[0].narrator})`, bubble: canon[0].bubble, image: images[0] },
+    p2: { story: `${panelStory(r2.twistCard ?? "", canon[1].whiteCard, "Panel 2")} (Narrator caption: ${canon[1].narrator})`, bubble: canon[1].bubble, image: images[1] },
   });
   const comic: ComicRecord = {
     id: matchId,
@@ -40,7 +37,7 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
     finalScore: { you, rival },
     champion: you > rival ? "you" : rival > you ? "rival" : "tie",
   };
-  console.info(`[comic] ${matchId} lastWord=${sign.degraded ? "fallback" : "critic"}`);
+  console.info(`[comic] ${matchId} lastWord=${sign.degraded ? "fallback" : "critic"} model=${sign.model ?? "canned"}`);
   await putJson(`comics/${matchId}.json`, comic);
   return comic;
 }

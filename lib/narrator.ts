@@ -2,7 +2,7 @@
 // Shared by the server (cleaning what the Critic writes) and the browser (captions for older strips).
 import { BLANK, fillBlank } from "@/lib/deck";
 
-export const NARRATOR_MAX = 95;
+export const NARRATOR_MAX = 85;
 export const NEXT_MAX = 115;
 export const NEXT_FALLBACK = "FIVE SECONDS LATER, everything gets even worse because of _____.";
 

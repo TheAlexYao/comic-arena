@@ -135,13 +135,25 @@
 .play .tool:disabled { opacity: .45; cursor: default; }
 .play .words { display: grid; grid-template-columns: 1fr 210px; gap: 16px; align-items: center; }
 .play .field { position: relative; display: flex; flex-direction: column; justify-content: center; height: 58px; padding: 0 14px; background: var(--taste-white); border: 3px solid var(--taste-ink); }
-.play .field span { font: 700 9px/11px var(--taste-mono); letter-spacing: .14em; color: rgba(26,14,44,.55); }
+.play .field > span { font: 700 9px/11px var(--taste-mono); letter-spacing: .14em; color: rgba(26,14,44,.55); }
 .play .field em { position: absolute; right: 16px; top: 7px; font: 700 9px/11px var(--taste-mono); font-style: normal; color: rgba(26,14,44,.55); font-variant-numeric: tabular-nums; }
 .play .bubble { border-radius: 28px; }
 .play .bubble::before { content: ""; position: absolute; left: 30px; bottom: -9px; width: 12px; height: 12px; background: var(--taste-white); border-right: 3px solid var(--taste-ink); border-bottom: 3px solid var(--taste-ink); transform: skewX(24deg) rotate(45deg); }
 .play .bubble input { all: unset; width: 100%; font: 600 16px/22px var(--taste-sans); color: var(--taste-ink); }
 .play .bubble input::placeholder { color: rgba(26,14,44,.45); }
 .play .field:focus-within { outline: 3px solid var(--taste-cyan); outline-offset: 3px; }
+/* ✨ IDEA: a tactile chip tucked inside the speech bubble field, so it costs the zero-scroll layout no height */
+.play .bubble { padding-right: 116px; }
+.play .bubble em { right: 112px; }
+.play .idea { position: absolute; right: 8px; top: 50%; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--taste-pink); color: var(--taste-white); border: 3px solid var(--taste-ink); box-shadow: 0 3px 0 var(--taste-ink);
+  font: 400 16px/1 var(--taste-display); letter-spacing: .05em; white-space: nowrap; transform: translateY(-50%); transition: transform 140ms var(--taste-pop), box-shadow 100ms; }
+.play .idea span { font-size: 14px; }
+.play .idea:hover:not(:disabled) { transform: translateY(-50%) rotate(-3deg) scale(1.05); }
+.play .idea:active:not(:disabled) { transform: translateY(calc(-50% + 3px)); box-shadow: 0 0 0 var(--taste-ink); }
+.play .idea:disabled { cursor: default; }
+.play .idea.busy { opacity: 1; background: var(--taste-sun); color: var(--taste-ink); }
+.play .idea.busy span { display: inline-block; animation: spin 700ms linear infinite; }
+.play .is-locked .idea { opacity: .45; }
 .play .lock { height: 62px; font-size: 32px; }
 
 /* ---------- the ink-drying desk + reveal ---------- */
@@ -365,8 +377,12 @@
   .play .tool .ti { display: inline; }
   .play .words { grid-template-columns: 1fr; gap: 10px; }
   .play .field { height: 44px; padding: 0 52px 0 14px; border-radius: 22px; }
-  .play .field span { display: none; }
+  .play .field > span { display: none; }
   .play .field em { top: 50%; right: 14px; transform: translateY(-50%); }
+  .play .bubble { padding-right: 132px; }
+  .play .bubble em { right: 92px; }
+  .play .idea { right: 5px; height: 32px; padding: 0 10px; border-width: 2px; border-radius: 16px; font-size: 14px; box-shadow: 0 2px 0 var(--taste-ink); }
+  .play .idea span { font-size: 12px; }
   .play .bubble::before { bottom: -8px; width: 10px; height: 10px; border-width: 0 3px 3px 0; }
   .play .bubble input { font-size: 16px; }
   .play .lock { height: 54px; font-size: 28px; }
@@ -393,5 +409,5 @@
   .slam.black .bcard .logo { margin-top: 18px; font-size: 13px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .play .rays, .play .rival .dot, .play .pick-actions .go.ready, .play .mascot, .play .burst i, .play .tone::after, .slam.black .rays { animation: none !important; }
+  .play .rays, .play .rival .dot, .play .pick-actions .go.ready, .play .mascot, .play .burst i, .play .tone::after, .slam.black .rays, .play .idea.busy span { animation: none !important; }
 }

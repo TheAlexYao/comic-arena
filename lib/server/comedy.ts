@@ -1,0 +1,403 @@
+import "server-only";
+import { fillBlank, type WhiteCard } from "@/lib/deck";
+import { cleanNextPrompt, fitLine, NARRATOR_MAX, NEXT_FALLBACK, NEXT_MAX } from "@/lib/narrator";
+import { BEDROCK_MODEL, bedrockText, type BrainPart } from "@/lib/server/bedrock";
+import type { ImageRef } from "@/lib/server/gemini";
+import { judgeLine } from "@/lib/server/prompts";
+import type { Scores } from "@/lib/types";
+
+// The Comedy Brain writes every joke in the game: the Rival's move, the "Yes, And..." staging boost for the
+// player's panel, the blind Critic's scores, roast and narrator captions, the strip's last word and the
+// optional speech bubble idea. Gemini text runs first (key stays server-side: Amplify secret GEMINI_API_KEY).
+// The Critic and the strip's last word run on the main model and fall back to the fast one; the three calls that
+// sit before a panel render or behind a tap (boost, Rival move, idea) start on the fast model to keep rounds
+// moving. Every chain ends on the pinned Amazon Bedrock model, then on a canned line.
+const MAIN = process.env.GEMINI_COMEDY_MODEL || "gemini-4-neon";
+const FAST = process.env.GEMINI_COMEDY_FAST_MODEL || "gemini-4-hydrogen";
+const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
+
+const VOICE = `COMEDY RULES (strict, for every line you write):
+1. No puns, no wordplay, no double meanings, no rhymes, no dad jokes. A line is funny because of what a character does, wants or refuses to notice, never because a word sounds like another word. Banned examples: "a one-wheel-stand riddle", "100% mortality reduction", "a punch line, not a punch card".
+2. Deadpan specificity: one oddly exact, mundane detail beats a big general claim (a laminated sign, the second-best stapler, eleven minutes, a lanyard, a damp receipt).
+3. Physical escalation: things get one step worse than they should, and somebody treats it as routine.
+4. Characters commit: they calmly defend an insane choice, ask a procedural question at the worst moment, or are quietly proud of something terrible.
+5. Energy: a single-panel newspaper gag cartoon where animals act like tired office workers, an awkward sketch-comedy character who will not back down, and the cheerful narrator of a kids' cartoon announcing time jumps.
+6. Never explain the joke. Never use the words hilarious, chaos, chaotic, absurd, epic, iconic or vibes. No emojis, no hashtags.
+7. PG-13. Original characters only: no real people, celebrities, brands, logos, products or famous fictional characters.`;
+
+const JSON_ONLY = "Reply with one JSON object and nothing else.";
+
+type Tier = "main" | "fast" | "bedrock";
+interface Plan {
+  label: string;
+  order: Tier[];
+  timeouts: Partial<Record<Tier, number>>;
+  deadlineMs: number; // the whole chain gives up after this, so a slow brain never stalls a round
+  maxTokens: number;
+  hedgeMs?: number; // fast tier only: if the first Gemini call is still out after this, send a second and keep the first answer
+}
+
+async function gemini(model: string, system: string, parts: BrainPart[], signal: AbortSignal, maxTokens: number): Promise<string> {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error("GEMINI_API_KEY is not set");
+  const res = await fetch(`${ENDPOINT}/${model}:generateContent`, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    signal,
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: system }] },
+      contents: [
+        {
+          role: "user",
+          parts: parts.map((p) => ("text" in p ? { text: p.text } : { inline_data: { mime_type: p.image.type, data: p.image.body.toString("base64") } })),
+        },
+      ],
+      generationConfig: {
+        responseMimeType: "application/json",
+        temperature: 1,
+        // Thinking tokens count against this cap, so leave room for them on top of the reply itself.
+        maxOutputTokens: maxTokens + 1536,
+        thinkingConfig: { thinkingBudget: 128 },
+      },
+    }),
+  });
+  if (!res.ok) throw new Error(`Gemini ${model} HTTP ${res.status}: ${(await res.text()).slice(0, 200)}`);
+  const json = (await res.json()) as { candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] }; finishReason?: string }[] };
+  const text = (json.candidates?.[0]?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? "").join("").trim();
+  if (!text) throw new Error(`Gemini ${model} returned no text (${json.candidates?.[0]?.finishReason ?? "no candidate"})`);
+  return text;
+}
+
+const modelOf = (tier: Tier) => (tier === "main" ? MAIN : tier === "fast" ? FAST : BEDROCK_MODEL);
+
+/**
+ * One Gemini answer, parsed. With `hedgeMs`, a second identical request goes out if the first is slow, the first
+ * reply that parses wins and the other request is cancelled: it trims the slow tail without doubling every call.
+ */
+async function askGemini<T>(model: string, system: string, parts: BrainPart[], timeoutMs: number, maxTokens: number, parse: (text: string) => T, hedgeMs?: number): Promise<T> {
+  const stop = new AbortController();
+  const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
+  const once = async () => parse(await gemini(model, system, parts, signal, maxTokens));
+  let won = false;
+  const first = once().then((v) => ((won = true), v));
+  const tries = [first];
+  if (hedgeMs && hedgeMs < timeoutMs) {
+    tries.push(
+      new Promise<void>((r) => setTimeout(r, hedgeMs)).then(() => {
+        if (won || signal.aborted) throw new Error("hedge not needed");
+        return once();
+      }),
+    );
+  }
+  try {
+    return await Promise.any(tries);
+  } catch (e) {
+    throw e instanceof AggregateError ? e.errors[0] : e;
+  } finally {
+    stop.abort();
+  }
+}
+
+/** Run one request down the fallback chain until a reply parses. Returns null when every tier failed. */
+async function think<T>(plan: Plan, system: string, parts: BrainPart[], parse: (text: string) => T, deadlineMs = plan.deadlineMs): Promise<{ value: T; model: string } | null> {
+  const started = Date.now();
+  for (const tier of plan.order) {
+    const left = Math.min(plan.deadlineMs, deadlineMs) - (Date.now() - started);
+    if (left < 800) break;
+    const model = modelOf(tier);
+    try {
+      const timeout = Math.min(plan.timeouts[tier] ?? left, left);
+      const value =
+        tier === "bedrock"
+          ? parse(await bedrockText(system, parts, timeout, plan.maxTokens))
+          : await askGemini(model, system, parts, timeout, plan.maxTokens, parse, tier === "fast" ? plan.hedgeMs : undefined);
+      return { value, model };
+    } catch (e) {
+      console.warn(`[comedy] ${plan.label} ${model} failed:`, (e as Error).message);
+    }
+  }
+  return null;
+}
+
+function parseJson<T>(text: string): T {
+  const start = text.indexOf("{");
+  const end = text.lastIndexOf("}");
+  if (start < 0 || end < start) throw new Error("no JSON object in model reply");
+  return JSON.parse(text.slice(start, end + 1)) as T;
+}
+
+const clip = (s: unknown, n: number) => String(s ?? "").replace(/\s+/g, " ").trim().slice(0, n);
+/** A speech bubble: no wrapping quotes, cut at a word boundary. */
+const bubbleText = (s: unknown, n: number) => fitLine(String(s ?? "").replace(/^["“'‘]+|["”'’]+$/g, ""), n);
+const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
+
+/** Keep the roast short enough to read aloud, ending on a full sentence. */
+function trimRoast(s: unknown): string {
+  const text = clip(s, 600);
+  if (text.length <= 280) return text;
+  const cut = text.slice(0, 280);
+  const end = Math.max(cut.lastIndexOf(". "), cut.lastIndexOf("! "), cut.lastIndexOf("? "));
+  return end > 80 ? cut.slice(0, end + 1) : cut.replace(/\s+\S*$/, "") + "…";
+}
+
+const scene = (card: string, panelOne: string | null) =>
+  panelOne
+    ? `Panel 1 of the strip showed: "${panelOne}"\nThis is Panel 2, a few seconds later. The narrator line it must land: "${card}"`
+    : `The card this panel must land: "${card}"`;
+
+// ---------------------------------------------------------------------------------------------------------
+// 1. "Yes, And..." cartoonist director for the player's own panel
+
+const BOOST_PLAN: Plan = { label: "boost", order: ["fast", "bedrock"], timeouts: { fast: 5_000, bedrock: 3_000 }, deadlineMs: 8_000, maxTokens: 300, hedgeMs: 3_800 };
+const BOOST_MAX = 220;
+
+/**
+ * Extra staging for the player's panel. It amplifies their gag with expressions, one exaggerated prop and a
+ * bystander reaction; it never touches their speech bubble words or what they drew. Null when no brain answered.
+ */
+export async function punchUpPlayerVisual(opts: { card: string; panelOne: string | null; fill: string | null; bubble: string; sketch: ImageRef | null }): Promise<{ visualBoost: string | null; model: string | null }> {
+  const { card, panelOne, fill, bubble, sketch } = opts;
+  const filled = fill ? `The player filled the blank with the card "${fill}".` : sketch ? "The player filled the blank with their own drawing (the attached sketch)." : "The player left the blank for the illustrator to fill with a surprise.";
+  const parts: BrainPart[] = [
+    ...(sketch ? [{ text: "THE PLAYER'S SKETCH (locked composition):" }, { image: sketch }] : []),
+    {
+      text: `${scene(card, panelOne)}\n${filled}\nTheir speech bubble (locked, never change it): ${bubble ? `"${bubble}"` : "none, a silent panel"}.\n\nWrite visualBoost: 1 or 2 sentences, at most ${BOOST_MAX} characters, of extra direction for the illustrator that makes THEIR joke land harder: a specific exaggerated facial expression on the main character, one physical prop detail that pushes the player's gag one step further, and a background bystander reacting. Keep the player's layout and what they drew exactly where it is. Do not quote, rewrite or add any lettering or speech bubble text.\nExample: if the bubble says "fishy fingers", stage the guest nervously hiding hands dripping with tiny sardines while a hotel bellhop faints in the background.\n${JSON_ONLY} {"visualBoost":"..."}`,
+    },
+  ];
+  const out = await think(
+    BOOST_PLAN,
+    `You are the cartoonist-director in a "yes, and" improv comic game. A player's panel idea is final: you never change their speech bubble and never move or replace what they drew. You only add staging that amplifies their joke.\n${VOICE}\n${JSON_ONLY}`,
+    parts,
+    (text) => {
+      const boost = fitLine(parseJson<{ visualBoost?: unknown }>(text).visualBoost, BOOST_MAX);
+      if (!boost) throw new Error("empty visual boost");
+      return boost;
+    },
+  );
+  return { visualBoost: out?.value ?? null, model: out?.model ?? null };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 2. The AI Rival's move
+
+export interface RivalMove {
+  card: WhiteCard | null; // null when the Rival went freestyle
+  fill: string; // what fills the blank: the card text or the Rival's own invented idea
+  bubble: string;
+  gag: string;
+  model: string | null; // null when every brain failed and the canned move was used
+}
+
+const RIVAL_PLAN: Plan = { label: "rival", order: ["fast", "bedrock"], timeouts: { fast: 6_000, bedrock: 4_000 }, deadlineMs: 10_000, maxTokens: 400, hedgeMs: 3_800 };
+const FREESTYLE_ODDS = 0.2; // the player can freestyle too, so a freestyle entry must never tip off the blind Critic
+
+/** The Rival fills the blank from its own hand, or about one round in five with an original idea of its own. */
+export async function rivalMove(opts: { card: string; panelOne: string | null; hand: WhiteCard[] }): Promise<RivalMove> {
+  const { card, panelOne, hand } = opts;
+  const freestyle = Math.random() < FREESTYLE_ODDS;
+  const shared = `"bubble": "<what the main character says out loud in that moment: deadpan, specific, at most 60 characters; empty string for a silent panel>", "gag": "<one sentence of staging for the illustrator, at most 160 characters: the expressions, one exaggerated physical prop, one bystander reaction>"`;
+  const ask = freestyle
+    ? `This round you go freestyle: invent your own original prop, creature or character (2 to 6 words, nothing that exists as a brand or a famous character) that fills the blank in the most specific, visual way.\n${JSON_ONLY} {"idea": "<your fill>", ${shared}}`
+    : `Each card in your hand fills the blank like this:\n${hand.map((c, i) => `${i}: "${fillBlank(card, c.text)}"`).join("\n")}\nPick the one that makes the most visual, specific collision with the scene.\n${JSON_ONLY} {"card": <index 0-${hand.length - 1}>, ${shared}}`;
+  const out = await think(
+    RIVAL_PLAN,
+    `You are AI RIVAL, the opponent in a PG-13 two-panel comic battle, and a deadpan sketch-comedy writer. You win by making the drawing funnier, not the words cleverer.\n${VOICE}\n${JSON_ONLY}`,
+    [{ text: `${scene(card, panelOne)}\n\n${ask}` }],
+    (text) => {
+      const j = parseJson<{ card?: unknown; idea?: unknown; bubble?: unknown; gag?: unknown }>(text);
+      const gag = clip(j.gag, 160);
+      const bubble = bubbleText(j.bubble, 60);
+      if (freestyle) {
+        const idea = clip(j.idea, 48);
+        if (!idea || !gag) throw new Error("freestyle move is missing its idea or gag");
+        return { card: null, fill: idea, bubble, gag };
+      }
+      const chosen = hand[Math.min(hand.length - 1, Math.max(0, Math.round(Number(j.card)) || 0))] ?? hand[0];
+      if (!gag) throw new Error("rival move is missing its gag");
+      return { card: chosen, fill: chosen.text, bubble, gag };
+    },
+  );
+  if (out) return { ...out.value, model: out.model };
+  const fallbackCard = pick(hand);
+  return { card: fallbackCard, fill: fallbackCard.text, bubble: "I have a plan. It is a bad plan.", gag: `${fallbackCard.text} crashes straight into the middle of the scene.`, model: null };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 3. The blind Comic Critic
+
+const clamp = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
+// The Critic scores visual / comedy / fit; they are stored as concept / comedy / wildcard so older rounds still read.
+const toScores = (s: { visual?: unknown; comedy?: unknown; fit?: unknown } | undefined): Scores => {
+  const concept = clamp(s?.visual, 40), comedy = clamp(s?.comedy, 35), wildcard = clamp(s?.fit, 25);
+  return { concept, comedy, wildcard, bonus: 0, total: concept + comedy + wildcard };
+};
+
+/** One side's entry. Nothing in it says who made it. */
+export interface CriticEntry {
+  image: ImageRef;
+  fill: string | null; // the White Card text, or null when the entry's own drawn idea fills the blank
+  bubble: string;
+}
+
+export interface Verdict {
+  scores: [Scores, Scores]; // [player, Rival], already mapped back from the blind order
+  narrators: [string | null, string | null]; // caption box lines; null when the Critic gave none
+  nextPrompts: [string, string] | null; // Round 1 only: each panel's own Panel 2 continuation, always holding one `_____`
+  roast: string;
+  blindOrder: "ab" | "ba"; // the order the Critic saw them in, as anonymous ENTRY 1 and ENTRY 2
+  model: string | null; // null when the canned fallback verdict was used
+  degraded: boolean;
+}
+
+const RUBRIC =
+  "Score each entry on three bars. visual (0-40): the visual gag, the staging and the comic timing as actually drawn. comedy (0-35): the overall laugh; a crisp physical or visual gag with a short or empty speech bubble is just as strong as a witty line, so never reward wordplay or long sentences over a funny drawing. fit (0-25): how well the drawing, plus its card or freestyle idea, lands the card's blank. Playing a card earns nothing extra over freestyle.";
+
+const ROAST_RULE =
+  'Roast: exactly two short sentences, 35 words maximum in total, in the voice of a weary, razor-sharp magazine cartoon editor. One sentence nails one specific drawn detail in one panel, the other nails one specific drawn detail in the other. Refer to each panel only by what is drawn in it, never as "entry 1", "entry 2", a player, a person or an AI. Precise and dry, never cruel, no puns.';
+
+const CAPTION_RULE = `Narrator captions (narrator1, narrator2): for each entry, one dry comic-book Narrator Caption Box line, 5 to 12 words, at most ${NARRATOR_MAX} characters. It sets comic timing or escalates the joke: a time jump, an understated consequence, a flat aside about what this will cost someone. It must NEVER describe the picture; the reader can already see it.
+BAD, dry alt-text (never do this): "THE SPHINX OFFERS A RIDDLE ABOUT A WONKY SHOPPING CART TO A BEWILDERED GUEST."
+GOOD: "CHECK-IN WAS GOING FINE UNTIL THE SPHINX MADE IT WEIRD."
+GOOD: "THREE HOURS LATER, NOBODY STILL HAD A ROOM KEY."
+Write fresh lines for these panels; do not reuse the example wording. Do not repeat the speech bubble or the card sentence.`;
+
+const CONTINUATION_RULE = `Round 2 setups (nextPrompt1, nextPrompt2): for each entry, the narrator line that opens Panel 2 of that entry's own strip. One sentence of 10 to 18 words, at most ${NEXT_MAX} characters, that starts with a time or place jump ("FIVE SECONDS LATER,", "MEANWHILE,", "AT THE SAFETY BRIEFING,"), pushes that panel's own characters into a worse, more specific situation, and holds exactly one blank written as five underscores (_____) where the funniest object, person or creature would go. Example: "FIVE SECONDS LATER, the spin instructor hits the emergency brake, revealing _____."`;
+
+const JUDGE_PLAN: Plan = { label: "critic", order: ["main", "fast", "bedrock"], timeouts: { main: 15_000, fast: 8_000, bedrock: 10_000 }, deadlineMs: 24_000, maxTokens: 900 };
+
+/**
+ * The Comic Critic judges the two panels blind: a coin flip decides which one it sees as ENTRY 1, nothing says
+ * who drew either, and every score and line is mapped back to the player (a) and the Rival (b) afterwards.
+ * In the same reply it captions each panel and, in Round 1, writes each panel's own Round 2 continuation.
+ */
+export async function judge(opts: { card: string; panelOne: string | null; round: 1 | 2; a: CriticEntry; b: CriticEntry; deadlineMs?: number }): Promise<Verdict> {
+  const { card, panelOne, round, a, b, deadlineMs } = opts;
+  const continuation = round === 1;
+  const blindOrder = Math.random() < 0.5 ? "ab" : "ba";
+  const [e1, e2] = blindOrder === "ab" ? [a, b] : [b, a];
+  const unswap = <T,>(pair: [T, T]): [T, T] => (blindOrder === "ab" ? pair : [pair[1], pair[0]]);
+  const brief = (e: CriticEntry, n: number) =>
+    `ENTRY ${n}: "${judgeLine(card, e.fill)}". The blank is filled by ${e.fill ? `the card "${e.fill}"` : "the entry's own drawn idea"}. Speech bubble: ${e.bubble ? `"${e.bubble}"` : "none (a silent panel)"}.`;
+  const setup = panelOne
+    ? `Round 2, the final panel. Panel 1 of the strip (the same for both entries) showed: "${panelOne}". Each entry is a Panel 2 that fills this narrator continuation: "${card}".`
+    : `Round 1. Each entry fills this card: "${card}".`;
+  const shape = `{"entry1":{"visual":n,"comedy":n,"fit":n},"entry2":{"visual":n,"comedy":n,"fit":n},"narrator1":"...","narrator2":"...",${continuation ? '"nextPrompt1":"... _____ ...","nextPrompt2":"... _____ ...",' : ""}"roast":"..."}`;
+  type Bars = { visual?: unknown; comedy?: unknown; fit?: unknown };
+  const out = await think(
+    JUDGE_PLAN,
+    `You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and sharp, dry editorial wit. You judge a PG-13 comic battle blind: you do not know who made either entry, so judge only what is actually drawn and written.\n${VOICE}\n${JSON_ONLY}`,
+    [
+      { text: "ENTRY 1:" },
+      { image: e1.image },
+      { text: "ENTRY 2:" },
+      { image: e2.image },
+      { text: `${setup}\n${brief(e1, 1)}\n${brief(e2, 2)}\n\n${RUBRIC}\n${ROAST_RULE}\n${CAPTION_RULE}${continuation ? `\n${CONTINUATION_RULE}` : ""}\n${JSON_ONLY} ${shape}` },
+    ],
+    (text) => {
+      const j = parseJson<{ entry1?: Bars; entry2?: Bars; narrator1?: unknown; narrator2?: unknown; nextPrompt1?: unknown; nextPrompt2?: unknown; roast?: unknown }>(text);
+      if (!j.entry1 || !j.entry2) throw new Error("critic reply is missing an entry");
+      const roast = trimRoast(j.roast);
+      if (!roast) throw new Error("critic reply has no roast");
+      const caption = (s: unknown) => fitLine(s, NARRATOR_MAX) || null;
+      return {
+        scores: unswap([toScores(j.entry1), toScores(j.entry2)]),
+        narrators: unswap([caption(j.narrator1), caption(j.narrator2)]),
+        nextPrompts: continuation ? unswap([cleanNextPrompt(j.nextPrompt1), cleanNextPrompt(j.nextPrompt2)]) : null,
+        roast,
+      };
+    },
+    deadlineMs,
+  );
+  if (out) return { ...out.value, blindOrder, model: out.model, degraded: false };
+  // Keep the reveal alive with an even-handed score that ignores card, caption length and who drew it.
+  const guess = (): Scores => toScores({ visual: 26 + Math.floor(Math.random() * 9), comedy: 21 + Math.floor(Math.random() * 9), fit: 15 + Math.floor(Math.random() * 6) });
+  return {
+    scores: [guess(), guess()],
+    narrators: [null, null],
+    nextPrompts: continuation ? [NEXT_FALLBACK, NEXT_FALLBACK] : null,
+    roast: "My reading glasses fogged up, so I judged on pure instinct. Instinct says both of you owe me a nap.",
+    blindOrder,
+    model: null,
+    degraded: true,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 4. The Critic's last word on a published strip
+
+const CLOSING_PLAN: Plan = { label: "closing", order: ["main", "fast", "bedrock"], timeouts: { main: 12_000, fast: 6_000, bedrock: 6_000 }, deadlineMs: 20_000, maxTokens: 200 };
+
+export interface CanonPanel {
+  story: string; // the card sentence as this panel filled it, with its narrator caption
+  bubble: string;
+  image: ImageRef | null;
+}
+
+/**
+ * One-sentence sign-off for a published strip. It sees only the two canon panels, so it can never mention a
+ * cut panel. Falls back to a line built from the canon panels' own words.
+ */
+export async function stripClosing(opts: { blackCard: string; p1: CanonPanel; p2: CanonPanel }): Promise<{ text: string; model: string | null; degraded: boolean }> {
+  const { blackCard, p1, p2 } = opts;
+  const fallback = p2.bubble ? `"${clip(p2.bubble, 60)}" is how you end a strip. Frame it.` : "Two panels, one story, and not a single wasted line of ink.";
+  if (!p1.image || !p2.image) return { text: fallback, model: null, degraded: true };
+  const out = await think(
+    CLOSING_PLAN,
+    `You are the Comic Critic, a tuxedo-cat comics editor with sharp, dry wit, signing off on a finished PG-13 comic strip.\n${VOICE}\n${JSON_ONLY}`,
+    [
+      { text: "PANEL 1:" },
+      { image: p1.image },
+      { text: "PANEL 2:" },
+      { image: p2.image },
+      {
+        text: `This finished two-panel comic strip, which started from the card "${blackCard}", is being published. Panel 1: "${p1.story}". Panel 2: "${p2.story}".\nWrite your last word on the strip: one sentence, 25 words maximum, a dry editor's closing remark that calls back one specific detail drawn in Panel 1 or Panel 2 and lands on a joke, never a summary or a description. Only these two panels exist. No puns.\n${JSON_ONLY} {"line":"..."}`,
+      },
+    ],
+    (text) => {
+      const line = clip(parseJson<{ line?: unknown }>(text).line, 200);
+      if (!line) throw new Error("empty last word");
+      return line;
+    },
+  );
+  return out ? { text: out.value, model: out.model, degraded: false } : { text: fallback, model: null, degraded: true };
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// 5. The optional ✨ IDEA speech bubble helper
+
+const IDEA_PLAN: Plan = { label: "idea", order: ["fast", "bedrock"], timeouts: { fast: 4_500, bedrock: 2_500 }, deadlineMs: 6_500, maxTokens: 120, hedgeMs: 3_200 };
+export const IDEA_MAX = 55;
+
+const ANGLES = [
+  "calm denial while things go visibly wrong",
+  "a procedural question at the worst possible moment",
+  "quiet pride in something terrible",
+  "an oddly specific complaint about a small detail",
+  "reassuring someone who did not ask",
+  "a confession nobody needed",
+  "insisting this is completely normal",
+  "a small, petty demand in the middle of a disaster",
+];
+
+const IDEA_FALLBACKS = ["I have filled out the form twice.", "Nobody touch the good stapler.", "This is fine. I have a lanyard.", "I was told there would be chairs."];
+
+/** One deadpan speech bubble for the player to keep, edit or ignore. */
+export async function suggestBubble(opts: { card: string; fill: string | null; panelOne: string | null }): Promise<{ bubble: string; model: string | null }> {
+  const { card, fill, panelOne } = opts;
+  const joke = fillBlank(card, fill ?? "whatever the player draws");
+  const out = await think(
+    IDEA_PLAN,
+    `You write speech bubbles for a PG-13 comic battle.\n${VOICE}\n${JSON_ONLY}`,
+    [
+      {
+        text: `${panelOne ? `Panel 1 of the strip showed: "${panelOne}"\nThis panel happens a few seconds later: ` : "The panel: "}"${joke}"\n\nWrite ONE speech bubble the main character says out loud in this panel. Deadpan and specific, at most ${IDEA_MAX} characters, no quotation marks, no puns, never explain the joke. Angle for this one: ${pick(ANGLES)}.\n${JSON_ONLY} {"bubble":"..."}`,
+      },
+    ],
+    (text) => {
+      const bubble = bubbleText(parseJson<{ bubble?: unknown }>(text).bubble, IDEA_MAX);
+      if (!bubble) throw new Error("empty bubble idea");
+      return bubble;
+    },
+  );
+  return out ? { bubble: out.value, model: out.model } : { bubble: pick(IDEA_FALLBACKS), model: null };
+}

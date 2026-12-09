@@ -89,6 +89,11 @@ const SOUNDS: Record<string, (c: Ctx, arg?: number) => void> = {
     tone(c, { type: "triangle", f0: 784, f1: 1046, t: 0.06, d: 0.12, g: 0.1 });
   },
   tick: (c) => tone(c, { f0: 1560, f1: 1200, d: 0.03, g: 0.03 }),
+  // speech bubble pop: a bright upward blip over a tiny snap, for the IDEA chip
+  pop: (c) => {
+    noise(c, { d: 0.03, g: 0.12, f0: 4200, f1: 2400, q: 1.8 });
+    tone(c, { type: "sine", f0: 420, f1: 1250, d: 0.09, g: 0.14, a: 0.004 });
+  },
   // heavy desk slam: a low thud under a crisp wooden click
   stamp: (c) => {
     tone(c, { type: "sine", f0: 140, f1: 46, d: 0.22, g: 0.42, a: 0.004 });

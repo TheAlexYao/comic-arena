@@ -13,7 +13,7 @@
 @keyframes wall-down { from { transform: translateY(-50%); } to { transform: translateY(0); } }
 @keyframes wall-up { from { transform: translateY(0); } to { transform: translateY(-50%); } }
 .title .pn { position: relative; flex: none; aspect-ratio: 4 / 3; border: 6px solid var(--taste-ink); background: var(--taste-ink); overflow: hidden; }
-.title .pn img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; object-fit: cover; display: block; user-select: none; }
+.title .pn img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; max-width: none; max-height: none; object-fit: cover; display: block; user-select: none; }
 .title .shade { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(90deg, rgba(26,14,44,.3), rgba(26,14,44,0) 14%, rgba(26,14,44,0) 26%, rgba(26,14,44,.62) 42%, rgba(26,14,44,.62) 58%, rgba(26,14,44,0) 74%, rgba(26,14,44,0) 86%, rgba(26,14,44,.3)),
     linear-gradient(rgba(26,14,44,.42), rgba(26,14,44,0) 20%, rgba(26,14,44,0) 78%, rgba(26,14,44,.5)); }

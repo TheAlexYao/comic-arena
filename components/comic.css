@@ -14,7 +14,7 @@
 .comic .pn { position: relative; margin: 0; display: flex; flex-direction: column; overflow: hidden; background: var(--taste-ink); outline: 0 solid var(--taste-sun); transition: transform 260ms var(--taste-pop), outline-width 120ms, filter 200ms; --narr-size: clamp(12px, 1.35vw, 16px); }
 .comic .pn .narr { flex: 1 0 auto; }
 .comic .pn .pic { position: relative; flex: none; aspect-ratio: 4 / 3; overflow: hidden; }
-.comic .pn img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; object-fit: cover; display: block; }
+.comic .pn img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; max-width: none; max-height: none; object-fit: cover; display: block; }
 .comic .n { position: absolute; left: 10px; top: 10px; width: 28px; height: 28px; display: grid; place-items: center; border-radius: 50%; background: var(--taste-ink); color: var(--taste-sun); font: 700 13px/1 var(--taste-mono); border: 2px solid var(--taste-sun); }
 .comic .by { position: absolute; right: 10px; bottom: 10px; padding: 4px 8px 3px; border-radius: 6px; background: rgba(26,14,44,.85); font: 700 10px/1 var(--taste-mono); letter-spacing: .12em; }
 .comic .playing .pn { filter: brightness(.5) saturate(.6); }

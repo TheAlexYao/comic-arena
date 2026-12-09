@@ -68,6 +68,7 @@ export default function Game() {
   const toPick = useCallback(() => {
     if (advanced.current) return;
     advanced.current = true;
+    window.scrollTo(0, 0); // Showtime can leave the page scrolled down; each turn starts at the top
     setLeft(SPRINT);
     setLocked(false);
     setPhase("pick");

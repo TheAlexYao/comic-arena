@@ -269,6 +269,12 @@
 .slam .tcard .chip { position: absolute; right: -30px; top: -24px; padding: 8px 14px 5px; background: var(--taste-pink); border: 4px solid var(--taste-ink); border-radius: 10px; box-shadow: 0 5px 0 var(--taste-ink); white-space: nowrap;
   font: 400 25px/1 var(--taste-display); letter-spacing: .04em; color: var(--taste-white); -webkit-text-stroke: .2em var(--taste-ink); paint-order: stroke fill; transform: rotate(9deg); animation: pop 300ms var(--taste-pop) 520ms backwards; }
 
+/* desktop: Round 2's canon panel, caption and continuation card fit one screen with the hand */
+@media (min-width: 901px) {
+  .play.on-pick { padding-bottom: 24px; }
+  .play .prompt-area.r2 .canon-thumb { width: min(100%, 440px); }
+}
+
 /* ---------- tablets ---------- */
 @media (max-width: 900px) {
   .play { padding: 0 12px 72px; }

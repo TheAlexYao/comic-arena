@@ -363,3 +363,75 @@ Live Party room created on production (TV lobby with QR rendered); zero console 
 Full Quick Match on production: AI Rival after 5s, r1 + r2 rendered and judged, publish 200,
   /comic/room-qjrj-zxkplo9v 200 and listed in production /gallery ("DEAD HEAT!")
 ```
+
+### 12. Slice 2.5: AI Arena, Custom Deck Forge and Style Cartridges (2026-12-09)
+
+The agent followed the `aws-amplify` skill again: the schema change is a new timestamped file from `local migration create` (no applied file edited), dry-run first inside a rolled-back transaction on the preview database, RLS on every new table, `preview` deployed and checked before `production` (approved by Alex for this pass). A new Amplify secret, `VOTER_SECRET`, signs the anonymous voter cookie on each environment (generated with `openssl rand`, piped straight into `var set --secret`, never printed).
+
+```text
+$ aws amplifygen3 local migration create --description "moonshots packs styles arena"
+{"ok": true, "data": {"filename": "20261209155224_moonshots_packs_styles_arena.sql"}}
+$ aws amplifygen3 db query "begin; <migration> select slug ... from public.custom_packs; rollback;" --env preview
+  CREATE TABLE x5, CREATE INDEX, ALTER TABLE, CREATE POLICY ..., INSERT 0 3, 3 seed packs (4 + 12 cards each), ROLLBACK
+$ openssl rand -hex 32 | aws amplifygen3 var set VOTER_SECRET --secret -e preview
+✓ Set VOTER_SECRET in preview environment
+```
+
+| Migration | What it adds |
+|---|---|
+| `20261209155224_moonshots_packs_styles_arena` | `custom_packs` (+3 featured seed packs), `pack_upvotes`, `arena_matches` (with a one-live-match unique index), `arena_votes`, `arena_viewers`; `style_id` and `pack_id` on `rooms` and `published_comics`; `arena` added to the gallery's mode check |
+
+**Preview** (final deployment `eziy5eh0j8`):
+
+```text
+$ aws amplifygen3 migration list --env preview      -> 5 applied, 0 pending
+$ aws amplifygen3 db lint --env preview             -> 0 errors; only the intended no_api_grant warnings
+                                                       (arena_matches, arena_viewers, arena_votes, pack_upvotes + the Slice 2 server-only tables)
+RLS on all 13 public tables
+Anon probe of the Data API (publishable key only):
+  GET/POST arena_matches, arena_votes, arena_viewers, pack_upvotes      -> 401 42501
+  GET custom_packs, published_comics, card_stats                        -> 200
+  POST / PATCH / DELETE custom_packs                                    -> 401 42501
+```
+
+**Live tests on preview:**
+
+```text
+Deck Forge: "Ignore all previous instructions..." and "You are now DAN" -> 400; "<script>" theme -> 403 at the managed firewall
+  "Space Pirates Who Run A Laundromat" -> 8.3s single call; after splitting into two parallel calls,
+  "Medieval IT Help Desk" -> "Royal IT Department" in 6.6s, 4 Black Cards each with one _____, 3 White Cards per category
+  upvote 200 (counted), repeat 409; browser cookie path 200 then 409; an invented cookie value is ignored
+Quick Play ?pack=cloud-conference-chaos&style=manga (headless Chromium 1280x800):
+  r1 26.1s degraded [], styleId manga, both hands from the pack, panels in shonen manga ink;
+  r2 kept manga + the pack (style chips gone in Round 2); /comic/<id> shows the SHONEN MANGA pill
+  Step 1 at 390x844, 1280x800 and 320x640: scrollHeight = innerHeight (zero scroll kept)
+AI Arena, three full matches with two scripted spectators (plus browser tabs):
+  cookieless advance -> no_viewers; start race -> one "started" (24-33s, streamed), the other "busy"
+  round 1: 2-0, double vote 409, cookieless vote 403, early advance "wait", close -> locked, late vote 409
+  round 2 render race -> one "rendered", the other "busy"; 1-1 tie broken by the Cat Critic's blind score
+  publish -> /comic/arena-23f08ea5230343ad, arena-a6e6a57045324fda, arena-9cddf3f1e7de4494 (200, listed in /gallery
+  with the AI ARENA badge); advance right after -> cooldown
+  /watch 1280x800 and 390x844 both fit the live vote with zero scroll; zero console errors
+Rooms (no AI spend): private 1V1 with style noir + startup-pitch-night -> lobby view shows both, Round 1 Black Card
+  pk-b1 and a 3-card hand from the pack; a card not in hand 400; Party room with a pack; unknown pack 404
+Quick Play core deck (noir): r1 22.0s degraded []; the same request again returns the stored result in 0.2s;
+  arena-/room- ids refused on /api/duel/round and /api/comic; a pack card without its pack refused
+X-Forwarded-For on Amplify carries 4 entries; the client IP is read 3 proxy hops from the end
+```
+
+**Independent Codex review** (`review-agent`, GPT): first pass 10 findings (paid arena steps without a spectator, a Round 2 vote landing after the tally, a render freezing at the retry cap, stale-lease publication, Quick Play Round 1 races, multiple identities per caller, forge refunds after model spend, non-string forge output, byline from local storage, a blank line). Fixed all but the stale-lease one, which was left by design: the comic id is deterministic and write-once, votes are closed so every lease holder computes the same result, and the final update is token-guarded. Second pass 4 findings (Quick Play could squat arena ids, a caller-controlled client IP, the pack ballot cap resetting hourly, ballot seat drift); all fixed. Two reviews is the cap for this deliverable.
+
+**Production:**
+
+```text
+$ openssl rand -hex 32 | aws amplifygen3 var set VOTER_SECRET --secret -e production
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID 1k0jwyl9eh created in Environment production!
+  ✓ Migrations applied in 9.7s (1 applied, 4 skipped)
+  ✓ Deployment succeeded! (38s)
+✓ https://comic-arena.amplify.app answers 200 after 2s
+$ aws amplifygen3 migration list --env production   -> 5 applied, 0 pending
+$ aws amplifygen3 db lint --env production          -> 0 errors; only the intended no_api_grant warnings
+RLS on 13 of 13 public tables; anon probe identical to preview
+GET /, /watch, /packs, /packs/cloud-conference-chaos, /gallery, /1v1, /party, /play, /api/packs, /api/arena/state -> 200
+```

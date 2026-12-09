@@ -78,6 +78,9 @@ export const strip4Label = (name: string, mode: ComicMode) => (mode === "party" 
 
 /** Build and publish the shareable comic from the stored Quick Play result(s): one 4-panel round, or the two rounds of an older 2-panel match. */
 export async function publishComic(matchId: string): Promise<ComicRecord | null> {
+  // Already printed: re-run the idempotent gallery insert (a failed one is retried here) and return the stored record.
+  const stored = await getJson<ComicRecord>(`comics/${matchId}.json`);
+  if (stored) return saveComic(stored, true);
   const [r1, r2] = await Promise.all([getJson<RoundResult>(`rounds/${matchId}/r1.json`), getJson<RoundResult>(`rounds/${matchId}/r2.json`)]);
   if (r1?.format === "strip4") {
     // The Critic already wrote each strip's sign-off while judging, so publishing makes no AI call.
@@ -101,8 +104,7 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
       styleId: cleanStyle(r1.styleId),
       packSlug: r1.packSlug ?? null,
     };
-    await saveComic(comic);
-    return comic;
+    return saveComic(comic, true);
   }
   if (!r1 || !r2) return null;
   const lose = (r: RoundResult) => captioned(r.winner === "a" ? r.b : r.a, r.round === 1 ? r.blackCard : r.twistCard);

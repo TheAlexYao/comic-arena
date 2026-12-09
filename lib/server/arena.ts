@@ -21,7 +21,7 @@ import {
 import { judge, judgeStrips, rivalMove, writeRivalStrip } from "@/lib/server/comedy";
 import { lastWordFor, saveComic } from "@/lib/server/comics";
 import { sql, tx } from "@/lib/server/db";
-import { renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
+import { renderDeadline, renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { deckOf, packCards } from "@/lib/server/packs";
 import { fourPanelPrompt, panelPrompt, panelStory } from "@/lib/server/prompts";
 import { putMedia, readMediaUrl } from "@/lib/server/storage";
@@ -524,7 +524,7 @@ async function renderStrips(m: MatchRow & { lease_token: string }, started: numb
         }
         const persona = personaOf(side === "a" ? m.persona_a : m.persona_b);
         const strip = await writeRivalStrip({ card, hand: hands[side], persona, freestyleOdds: 0.35 });
-        const img = await renderStrip(fourPanelPrompt({ script: strip.script, styleId: m.style_id, hasSketch: false }));
+        const img = await renderStrip(fourPanelPrompt({ script: strip.script, styleId: m.style_id, hasSketch: false }), [], renderDeadline(started));
         const stored = await storeStrip(`panels/${mediaBase(m)}/r1-${side}-${crypto.randomUUID().slice(0, 8)}`, img);
         const panel: ArenaPanel = {
           imageUrl: stored.imageUrl,

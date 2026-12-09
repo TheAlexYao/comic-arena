@@ -34,6 +34,11 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   const run = useRef(0);
   const job = useRef<TypeJob | null>(null);
   const closeLightbox = useCallback(() => setLightbox(false), []);
+  const openLightbox = () => {
+    stop();
+    sfx("select");
+    setLightbox(true);
+  };
 
   useEffect(() => {
     music.use("title");
@@ -204,7 +209,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
               </span>
             </div>
             <NarratorBox text={strip.narrator} on={beat === "narr"} typed={beat === "narr" ? typed : undefined} />
-            <div className="s4view" onClick={() => beat === null && (sfx("select"), setLightbox(true))} role="button" tabIndex={0} aria-label="Zoom into the strip" onKeyDown={(e) => e.key === "Enter" && setLightbox(true)}>
+            <div className="s4view" onClick={() => beat === null && openLightbox()} role="button" tabIndex={0} aria-label="Zoom into the strip" onKeyDown={(e) => e.key === "Enter" && openLightbox()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={strip.imageUrl} alt={`${title}: a 4-panel comic strip by ${strip.who}`} style={quadrant(zoom)} />
               {zoom >= 0 && <b className="s4n">{zoom + 1}</b>}
@@ -223,7 +228,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
             </div>
             <button type="button" className="gold go" onClick={play}>{beat !== null ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
             <div className="row">
-              <button type="button" className="slabbtn" onClick={() => { sfx("select"); setLightbox(true); }}>ZOOM IN</button>
+              <button type="button" className="slabbtn" onClick={openLightbox}>ZOOM IN</button>
               {comic.cut.length > 0 && (
                 <button type="button" className={`slabbtn${peek ? " done" : ""}`} aria-pressed={peek} onClick={() => { sfx("flip"); setPeek(!peek); }}>
                   {peek ? "HIDE CUT STRIP" : comic.cut.length === 1 ? "PEEK CUT STRIP" : `PEEK ${comic.cut.length} CUT STRIPS`}

@@ -3,7 +3,7 @@ import { narratorFallback } from "@/lib/narrator";
 import { lastWordFor, saveComic, strip4Label } from "@/lib/server/comics";
 import { judgeRoom, judgeStrips, punchUpPlayerVisual, rivalMove, writePlayerStrip, writeRivalStrip } from "@/lib/server/comedy";
 import { sql, tx } from "@/lib/server/db";
-import { renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
+import { renderDeadline, renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { fourPanelPrompt, panelPrompt, panelStory } from "@/lib/server/prompts";
 import { cardText, fillOf, holdsLease, loadRoom, PRESS_ATTEMPTS, releaseLease, revealRound, roundCard, takeLease, type PlayerRow, type Snapshot, type StripMeta, type SubRow } from "@/lib/server/rooms";
 import { recordCards } from "@/lib/server/stats";
@@ -33,7 +33,7 @@ const LEASED = "exists (select 1 from public.rooms where code = $3 and lock_toke
  * One player's 4-panel strip. The script is saved before the render, so a retry after a timeout draws the same
  * story; a strip that already rendered is reused as is.
  */
-async function drawStrip(snap: Snapshot, p: PlayerRow, existing: SubRow | undefined, token: string, card: string): Promise<RenderedStrip | null> {
+async function drawStrip(snap: Snapshot, p: PlayerRow, existing: SubRow | undefined, token: string, card: string, until: number): Promise<RenderedStrip | null> {
   const { room } = snap;
   try {
     const have = existing?.strip_meta?.script;
@@ -65,7 +65,7 @@ async function drawStrip(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
       }
     }
     if (!sub || !script) return null;
-    const img = await renderStrip(fourPanelPrompt({ script, styleId: room.style_id, hasSketch: Boolean(sketch) }), sketch ? [sketch] : []);
+    const img = await renderStrip(fourPanelPrompt({ script, styleId: room.style_id, hasSketch: Boolean(sketch) }), sketch ? [sketch] : [], until);
     const stored = await storeStrip(`panels/${room.match_id}/r1-${sub.id.slice(0, 8)}-${crypto.randomUUID().slice(0, 8)}`, img);
     const meta: StripMeta = { script, thumbUrl: stored.thumbUrl };
     const saved = await sql(`update public.room_submissions set panel_url = $2, strip_meta = $5::jsonb where id = $1 and ${LEASED} returning id`, [sub.id, stored.imageUrl, room.code, token, JSON.stringify(meta)]);
@@ -86,7 +86,8 @@ async function renderStrips(snap: Snapshot, leased: { lock_token: string; press_
   const card = roundCard(snap, 1);
   const subs = snap.subs.filter((x) => x.round === 1);
   const t0 = Date.now();
-  const results = await Promise.all(snap.players.map((p) => drawStrip(snap, p, subs.find((x) => x.player_id === p.id), token, card)));
+  const until = renderDeadline(started);
+  const results = await Promise.all(snap.players.map((p) => drawStrip(snap, p, subs.find((x) => x.player_id === p.id), token, card, until)));
   const done = results.filter((r): r is RenderedStrip => r !== null);
   console.info(`[room] ${code} strip4 attempt ${leased.press_attempts}: rendered ${done.length}/${snap.players.length} in ${Date.now() - t0}ms`);
   // Wait for every player's strip (the next call redraws only the missing ones); the last attempt settles for 2+.

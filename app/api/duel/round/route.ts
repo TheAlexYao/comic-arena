@@ -3,7 +3,7 @@ import { QUICK_MATCH_ID } from "@/lib/server/comics";
 import { isPackCard, PACK_SLUG } from "@/lib/packs";
 import { cleanStyle, type StyleId } from "@/lib/styles";
 import { judgeStrips, writePlayerStrip, writeRivalStrip } from "@/lib/server/comedy";
-import { renderStrip, type ImageRef } from "@/lib/server/gemini";
+import { renderDeadline, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { fourPanelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
 import { countPlayOnce, deckOf, packCards } from "@/lib/server/packs";
@@ -99,13 +99,15 @@ export async function POST(req: Request) {
   const degraded: string[] = [];
   const mark = (k: string) => (timings[k] = Date.now() - t0);
   const nonce = crypto.randomUUID().slice(0, 8); // each attempt writes fresh keys, so a retry never replaces a strip another record points at
+  const until = renderDeadline(started);
+  let drawing = false; // once an image render has started, the round stays spent even if the match fails
 
   const play = async (): Promise<RoundResult> => {
     const fill = white?.text ?? null;
     // The player's strip: the Showrunner writes four beats around their card, sketch and bubble, then Nano Banana 3 draws it.
     const playerScript = writePlayerStrip({ card, fill, bubble, sketch }).then((s) => (mark("playerScript"), s));
     const playerStrip = playerScript.then(({ script }) =>
-      renderStrip(fourPanelPrompt({ script, styleId, hasSketch: Boolean(sketch) }), sketch ? [sketch] : [])
+      ((drawing = true), renderStrip(fourPanelPrompt({ script, styleId, hasSketch: Boolean(sketch) }), sketch ? [sketch] : [], until))
         .then((img) => (mark("playerRender"), storeStrip(`panels/${matchId}/r1-a-${nonce}`, img).then((s) => ({ ...s, model: img.model }))))
         .then((s) => (mark("playerStored"), s)),
     );
@@ -113,7 +115,7 @@ export async function POST(req: Request) {
     const rivalHand = deck.dealHand([...handIds, ...(white ? [white.id] : [])]);
     const rivalScript = writeRivalStrip({ card, hand: rivalHand }).then((s) => (mark("rivalScript"), s));
     const rivalStrip = rivalScript.then(({ script }) =>
-      renderStrip(fourPanelPrompt({ script, styleId, hasSketch: false }))
+      ((drawing = true), renderStrip(fourPanelPrompt({ script, styleId, hasSketch: false }), [], until))
         .then((img) => (mark("rivalRender"), storeStrip(`panels/${matchId}/r1-b-${nonce}`, img).then((s) => ({ ...s, model: img.model }))))
         .then((s) => (mark("rivalStored"), s)),
     );
@@ -213,7 +215,7 @@ export async function POST(req: Request) {
       try {
         write(JSON.stringify(await play()));
       } catch (e) {
-        void refundRound(ip);
+        if (!drawing) void refundRound(ip); // nothing was drawn yet, so the player keeps the round
         console.error("[round] failed:", (e as Error).message);
         write(JSON.stringify({ error: "The printing press jammed while inking your strip. Hit TRY AGAIN." }));
       } finally {

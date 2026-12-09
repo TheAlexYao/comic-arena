@@ -58,12 +58,17 @@ async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: 
   return { type: part.inlineData.mimeType, body: Buffer.from(part.inlineData.data, "base64"), model, ms: Date.now() - started };
 }
 
-async function render(prompt: string, refs: ImageRef[], config: ImageConfig, timeouts: [number, number]): Promise<RenderedPanel> {
+const MIN_RENDER_MS = 8_000; // too little time left for a fallback attempt to finish
+
+/** The main model, then the fallback once. With `until` (epoch ms), neither attempt may run past it. */
+async function render(prompt: string, refs: ImageRef[], config: ImageConfig, timeouts: [number, number], until?: number): Promise<RenderedPanel> {
+  const left = () => (until ? until - Date.now() : Infinity);
   try {
-    return await call(MODEL, prompt, refs, timeouts[0], config);
+    return await call(MODEL, prompt, refs, Math.max(MIN_RENDER_MS, Math.min(timeouts[0], left())), config);
   } catch (first) {
+    if (left() < MIN_RENDER_MS) throw first;
     console.warn("[gemini] primary model failed, trying fallback:", (first as Error).message);
-    return call(FALLBACK, prompt, refs, timeouts[1], config);
+    return call(FALLBACK, prompt, refs, Math.min(timeouts[1], left()), config);
   }
 }
 
@@ -72,7 +77,13 @@ export function renderPanel(prompt: string, refs: ImageRef[] = []): Promise<Rend
   return render(prompt, refs, PANEL, [30_000, 12_000]);
 }
 
-/** One whole 4-panel comic strip: a 1:1 2K 2x2 grid in a single image (about 11 seconds on the main model). */
-export function renderStrip(prompt: string, refs: ImageRef[] = []): Promise<RenderedPanel> {
-  return render(prompt, refs, STRIP, [34_000, 14_000]);
+/**
+ * One whole 4-panel comic strip: a 1:1 2K 2x2 grid in a single image (about 11 seconds on the main model).
+ * `until` (epoch ms) is when rendering must be over, so the request still has time to store and judge the strip.
+ */
+export function renderStrip(prompt: string, refs: ImageRef[] = [], until?: number): Promise<RenderedPanel> {
+  return render(prompt, refs, STRIP, [34_000, 14_000], until);
 }
+
+/** Inside a 60-second function: rendering must be over 46 seconds after the request started. */
+export const renderDeadline = (started: number) => started + 46_000;

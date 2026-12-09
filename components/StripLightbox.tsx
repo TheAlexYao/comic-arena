@@ -36,14 +36,24 @@ interface Props {
 export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
   const [panel, setPanel] = useState(-1);
   const closeBtn = useRef<HTMLButtonElement>(null);
+  const box = useRef<HTMLDivElement>(null);
   const script = strip.script;
 
   useEffect(() => {
     const prev = document.body.style.overflow;
+    const opener = document.activeElement as HTMLElement | null;
     document.body.style.overflow = "hidden";
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") onClose();
+      if (e.key === "Tab") {
+        // Keep keyboard focus inside the dialog.
+        const items = [...(box.current?.querySelectorAll<HTMLElement>("button:not(:disabled)") ?? [])];
+        if (!items.length) return;
+        const at = items.indexOf(document.activeElement as HTMLElement);
+        const next = e.shiftKey ? (at <= 0 ? items.length - 1 : at - 1) : at === items.length - 1 ? 0 : at + 1;
+        e.preventDefault();
+        items[next].focus();
+      } else if (e.key === "Escape") onClose();
       else if (e.key === "ArrowRight") setPanel((p) => (p >= 3 ? -1 : p + 1));
       else if (e.key === "ArrowLeft") setPanel((p) => (p <= -1 ? 3 : p - 1));
     };
@@ -51,6 +61,7 @@ export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
+      opener?.focus?.();
     };
   }, [onClose]);
 
@@ -72,7 +83,7 @@ export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
 
   return createPortal(
     <div className="lbx" role="dialog" aria-modal="true" aria-label={`Zoomed strip: ${alt}`} onClick={onClose}>
-      <div className="lbx-box" onClick={(e) => e.stopPropagation()}>
+      <div className="lbx-box" ref={box} onClick={(e) => e.stopPropagation()}>
         <div className="lbx-top">
           {badge && <b className="lbx-badge">{badge}</b>}
           <span className="lbx-hint">TAP A PANEL · ← → TO STEP</span>

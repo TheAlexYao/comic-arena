@@ -14,9 +14,14 @@ const bubbleRule = (bubble: string) =>
 const filler = (fill: string | null, hasSketch: boolean) =>
   fill ?? (hasSketch ? "[WHATEVER THE PLAYER DREW IN THEIR SKETCH]" : "[an absurd surprise of your choosing that reads instantly in a drawing]");
 
-/** The card sentence with its blank filled, for the image model and the Critic. */
-export function jokeLine(card: string, fill: string | null, hasSketch: boolean): string {
+/** The card sentence with its blank filled, for the image model. */
+function jokeLine(card: string, fill: string | null, hasSketch: boolean): string {
   return fillBlank(card, filler(fill, hasSketch));
+}
+
+/** The card sentence as the blind Critic reads it: a freestyle fill never says who drew it. */
+export function judgeLine(card: string, fill: string | null): string {
+  return fillBlank(card, fill ?? "the idea drawn in this entry");
 }
 
 /** How a canon panel's story reads in words, from its card and the winning fill. */

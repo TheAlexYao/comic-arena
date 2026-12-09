@@ -350,6 +350,11 @@
   .play .bubble input { font-size: 16px; }
   .play .lock { height: 54px; font-size: 28px; }
 }
+/* very short screens (a phone on its side): keep every control reachable */
+@media (max-width: 768px) and (max-height: 520px) {
+  .play.on-draw { height: auto; min-height: 100dvh; overflow: visible; }
+  .play .pad-work { --pw: min(100%, max(200px, calc((100dvh - 180px) * 4 / 3))); }
+}
 @media (max-width: 600px) {
   .play .mascot { width: 68px; height: 68px; }
   .play .desk { padding: 12px 12px 22px; }

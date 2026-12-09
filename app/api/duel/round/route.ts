@@ -1,7 +1,7 @@
 import { dealHand, findBlack, findWhite } from "@/lib/deck";
 import { judge, rivalMove, type CriticEntry } from "@/lib/server/bedrock";
 import { renderPanel, type ImageRef } from "@/lib/server/gemini";
-import { jokeLine, panelStory, panelPrompt } from "@/lib/server/prompts";
+import { judgeLine, panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult, Scores } from "@/lib/types";
@@ -133,8 +133,8 @@ export async function POST(req: Request) {
 
     // Blind judging: a coin flip decides which panel the Critic sees as ENTRY 1. Neither entry says who made it,
     // and the scores are mapped back to the right side afterwards. Cards earn no bonus over freestyle.
-    const entryA: CriticEntry = { image: pa, joke: jokeLine(card, white?.text ?? null, Boolean(sketch)), fill: white?.text ?? null, bubble };
-    const entryB: CriticEntry = { image: pb, joke: jokeLine(card, rival.card.text, false), fill: rival.card.text, bubble: rival.bubble };
+    const entryA: CriticEntry = { image: pa, joke: judgeLine(card, white?.text ?? null), fill: white?.text ?? null, bubble };
+    const entryB: CriticEntry = { image: pb, joke: judgeLine(card, rival.card.text), fill: rival.card.text, bubble: rival.bubble };
     const blindOrder = Math.random() < 0.5 ? "ab" : "ba";
     const setup = panelOne
       ? `Round 2, the final panel. Panel 1 of the strip (the same for both entries) showed: "${panelOne}". Each entry is a Panel 2 that fills this twist card: "${twist}".`

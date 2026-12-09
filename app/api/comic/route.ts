@@ -4,11 +4,22 @@ import { COMIC_ID, getComic, publishComic } from "@/lib/server/comics";
 // round results the server stored, so a client cannot slip other images or scores into a strip.
 export const maxDuration = 30;
 
+// Requests for the same match share one publish on this server, so repeated taps do not repeat the Critic call.
+const inflight = new Map<string, ReturnType<typeof publishComic>>();
+function publishOnce(matchId: string) {
+  let job = inflight.get(matchId);
+  if (!job) {
+    job = publishComic(matchId).finally(() => inflight.delete(matchId));
+    inflight.set(matchId, job);
+  }
+  return job;
+}
+
 export async function POST(req: Request) {
   const { matchId } = (await req.json().catch(() => ({}))) as { matchId?: string };
   if (!matchId || !COMIC_ID.test(matchId)) return Response.json({ error: "Missing match id." }, { status: 400 });
   const existing = await getComic(matchId);
-  const comic = existing ?? (await publishComic(matchId));
+  const comic = existing ?? (await publishOnce(matchId));
   if (!comic) return Response.json({ error: "Both rounds must finish before the comic can be published." }, { status: 409 });
   return Response.json({ id: comic.id, url: `/comic/${comic.id}` });
 }

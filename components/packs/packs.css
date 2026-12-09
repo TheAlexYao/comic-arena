@@ -94,3 +94,6 @@
   .packs .tabs { margin-left: 0; }
 }
 @media (prefers-reduced-motion: reduce) { .packs .anvil i, .packs .forge.busy .forgebtn { animation: none !important; } }
+.packs .slabbtn.dark { border-color: var(--taste-ink); color: var(--taste-ink); }
+.packs .slabbtn.dark:hover:not(:disabled) { background: var(--taste-ink); color: var(--taste-white); }
+.packs .launch .upvote.on:hover { background: var(--taste-cyan); color: var(--taste-ink); }

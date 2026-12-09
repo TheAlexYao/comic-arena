@@ -278,7 +278,7 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/brand/logo-comic-arena.png" alt="" />
         </Link>
-        <span className="round">ROUND {round}/2</span>
+        <span className="round"><span className="rw">ROUND </span><span className="rs">R</span>{round}/2</span>
         <span className="phase inked">{label}</span>
         <span className="score" aria-label={`Score: you ${you}, rival ${rival}`}><b>YOU {you}</b><i>RIVAL {rival}</i></span>
         {phase === "draw" && (

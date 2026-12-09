@@ -2,10 +2,13 @@ import { PACK_SLUG } from "@/lib/packs";
 import { hasDb } from "@/lib/server/db";
 import { upvotePack } from "@/lib/server/packs";
 import { clientIp, takeUpvote, tooMany } from "@/lib/server/rate-limit";
-import { ipHash, voterOf, withVoter } from "@/lib/server/voter";
+import { ipHash, voterOf } from "@/lib/server/voter";
 
-// Upvote a pack once. The voter is the signed httpOnly voter cookie; a caller without one is counted by a hash
-// of its IP instead (and gets a cookie for next time). public.pack_upvotes refuses a second vote from either.
+const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
+
+// Upvote a pack once. The voter is the signed httpOnly voter cookie (handed out by the pack page's GET); a caller
+// without one is counted by a hash of its IP instead. This answer never hands out a cookie itself, so a cookieless
+// caller keeps the same IP identity on every try. public.pack_upvotes refuses a second vote from either.
 export async function POST(req: Request, ctx: RouteContext<"/api/packs/[slug]/upvote">) {
   const { slug } = await ctx.params;
   if (!hasDb()) return Response.json({ error: "Upvotes need the Amplify backend database." }, { status: 503 });
@@ -15,10 +18,10 @@ export async function POST(req: Request, ctx: RouteContext<"/api/packs/[slug]/up
   if (!budget.ok) return tooMany(budget, "Easy on the upvotes. Try again later.");
   try {
     const out = await upvotePack(slug, voter.fromCookie ? voter.hash : ipHash(req));
-    if (!out) return withVoter(voter, { error: "No pack with that name." }, { status: 404 });
-    return withVoter(voter, { upvotes: out.upvotes, counted: out.counted, upvoted: true }, out.counted ? {} : { status: 409 });
+    if (!out) return answer({ error: "No pack with that name." }, 404);
+    return answer({ upvotes: out.upvotes, counted: out.counted, upvoted: true }, out.counted ? 200 : 409);
   } catch (e) {
     console.error("[packs] upvote failed:", (e as Error).message);
-    return withVoter(voter, { error: "The upvote slipped. Try again." }, { status: 500 });
+    return answer({ error: "The upvote slipped. Try again." }, 500);
   }
 }

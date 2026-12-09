@@ -162,3 +162,26 @@
   .arena .fpanel { --narr-size: 9px; }
 }
 @media (prefers-reduced-motion: reduce) { .arena .rays, .arena .live i, .arena .scribble i, .arena .aclock.panic { animation: none !important; } }
+
+/* desktop fit: the whole live vote (both panels, VOTE buttons and the tug-of-war) inside a 1280x800 screen */
+@media (min-width: 769px) {
+  .arena { padding-bottom: 16px; }
+  .arena .abar { padding: 8px 0 6px; }
+  .arena .home { width: 80px; }
+  .arena .cardline { margin: 2px auto 8px; }
+  .arena .acard { padding: 8px 16px 10px; }
+  .arena .acard p { margin-top: 4px; font-size: clamp(16px, 1.45vw, 20px); }
+  .arena .canonthumb { width: 120px; }
+  .arena .side { gap: 8px; }
+  .arena .phead { padding: 4px 12px 4px 4px; }
+  .arena .phead.s-b { padding: 4px 4px 4px 12px; }
+  .arena .pbadge { width: 36px; height: 36px; font-size: 17px; }
+  .arena .pname strong { font-size: 19px; }
+  .arena .apanel { width: min(100%, calc((100dvh - 440px) * 4 / 3)); }
+  .arena .votebtn { height: 56px; font-size: 27px; }
+  .arena .tug { margin-top: 12px; }
+  .arena .crowdline { margin-top: 6px; }
+}
+@media (min-width: 769px) and (max-height: 900px) {
+  .arena .apanel .fill { display: none; }
+}

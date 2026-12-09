@@ -41,7 +41,7 @@ export function panelStory(card: string, canonFill: string | null, drawnIn = "Ca
 
 export function panelPrompt(opts: {
   round: 1 | 2;
-  card: string; // Round 1 Black Card, or the Round 2 Twist Card
+  card: string; // Round 1 Black Card, or the Round 2 narrator continuation
   panelOne?: string; // Round 2: Canon Panel 1's story in words
   fill: string | null; // the White Card played, or null for freestyle
   bubble: string;
@@ -52,13 +52,13 @@ export function panelPrompt(opts: {
   const joke = jokeLine(card, fill, hasSketch);
   const lines: string[] = [];
   if (round === 2) {
+    // Staging comes first, so the model reads "new moment, new camera" before it ever looks at Panel 1.
     lines.push(
-      `This is PANEL 2 of a two-panel comic strip. The first attached image is CANON PANEL 1, which showed: "${panelOne}"`,
+      `STAGING FIRST: this is PANEL 2 of a two-panel comic strip, a brand-new moment a few seconds after Panel 1. Dramatically progress the action: something has clearly happened since Panel 1. Give every character a new pose and a new facial expression, and move the camera${hasSketch ? " to match the player's sketch" : `: ${pickCamera()}`}. Never freeze, trace or copy-paste Panel 1's pose, layout or camera position.`,
+      `The first attached image is CANON PANEL 1, which showed: "${panelOne}"`,
       `Panel 2 is the next beat of that same story and must land this, clearly and visibly: "${joke}"`,
       "Continuity: use Canon Panel 1 only as a character and style reference sheet. Keep the same main characters, their outfits, the setting and the art style so the strip reads as one story. Do not edit or repaint Panel 1: draw a brand-new image.",
-      "Staging: dramatically advance the action. Change the characters' poses and facial expressions, and move the camera. Never freeze, trace or copy-paste Panel 1's pose, layout or camera position; this is a new moment a few seconds later, and something has clearly happened.",
     );
-    if (!hasSketch) lines.push(`Camera for this panel: ${pickCamera()}.`);
   } else {
     lines.push(`The joke this panel must land, as one clear moment: "${joke}"`);
   }

@@ -1,23 +1,30 @@
 import "server-only";
+import { panelCaption } from "@/lib/narrator";
 import { lastWord } from "@/lib/server/bedrock";
 import { panelStory } from "@/lib/server/prompts";
 import { getJson, putJson, readMediaUrl } from "@/lib/server/storage";
-import type { ComicRecord, RoundResult } from "@/lib/types";
+import type { ComicRecord, PanelResult, RoundResult } from "@/lib/types";
 
 export const COMIC_ID = /^[a-z0-9-]{8,40}$/;
+
+/** Panels stored before the yellow Narrator Caption Box existed get a caption built from their card and fill. */
+const captioned = (p: PanelResult, card: string | null | undefined): PanelResult => ({ ...p, narrator: panelCaption(p, card) });
 
 /** Build the shareable 2-panel strip from the two stored round results and save it to S3. */
 export async function publishComic(matchId: string): Promise<ComicRecord | null> {
   const [r1, r2] = await Promise.all([getJson<RoundResult>(`rounds/${matchId}/r1.json`), getJson<RoundResult>(`rounds/${matchId}/r2.json`)]);
   if (!r1 || !r2) return null;
-  const lose = (r: RoundResult) => (r.winner === "a" ? r.b : r.a);
-  const canon = [r1[r1.winner], r2[r2.winner]];
+  const lose = (r: RoundResult) => captioned(r.winner === "a" ? r.b : r.a, r.round === 1 ? r.blackCard : r.twistCard);
+  const canon = [captioned(r1[r1.winner], r1.blackCard), captioned(r2[r2.winner], r2.twistCard)];
   const you = r1.a.scores.total + Math.round(r2.a.scores.total * r2.multiplier);
   const rival = r1.b.scores.total + Math.round(r2.b.scores.total * r2.multiplier);
   // The Critic signs off looking only at the two canon panels, so the line never mentions a cut panel.
   const images = await Promise.all(canon.map((p) => readMediaUrl(p.imageUrl).catch(() => null)));
   const sign = await lastWord({
-    stories: [panelStory(r1.blackCard, canon[0].whiteCard, "Panel 1"), panelStory(r2.twistCard ?? "", canon[1].whiteCard, "Panel 2")],
+    stories: [
+      `${panelStory(r1.blackCard, canon[0].whiteCard, "Panel 1")} (Narrator caption: ${canon[0].narrator})`,
+      `${panelStory(r2.twistCard ?? "", canon[1].whiteCard, "Panel 2")} (Narrator caption: ${canon[1].narrator})`,
+    ],
     images: [images[0], images[1]],
     bubbles: [canon[0].bubble, canon[1].bubble],
   });
@@ -38,6 +45,11 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
   return comic;
 }
 
-export function getComic(id: string): Promise<ComicRecord | null> {
-  return COMIC_ID.test(id) ? getJson<ComicRecord>(`comics/${id}.json`) : Promise.resolve(null);
+export async function getComic(id: string): Promise<ComicRecord | null> {
+  if (!COMIC_ID.test(id)) return null;
+  const comic = await getJson<ComicRecord>(`comics/${id}.json`);
+  if (!comic) return null;
+  // Older strips have no captions: panel 1 (canon and cut) filled the Black Card, panel 2 the Twist Card.
+  const cards = [comic.blackCard, comic.twistCard];
+  return { ...comic, canon: comic.canon.map((p, i) => captioned(p, cards[i])), cut: comic.cut.map((p, i) => captioned(p, cards[i])) };
 }

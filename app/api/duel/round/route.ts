@@ -1,6 +1,7 @@
 import { dealHand, findBlack, findWhite } from "@/lib/deck";
 import { judge, rivalMove, type CriticEntry } from "@/lib/server/bedrock";
 import { renderPanel, type ImageRef } from "@/lib/server/gemini";
+import { NEXT_FALLBACK, narratorFallback } from "@/lib/narrator";
 import { judgeLine, panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
@@ -8,7 +9,7 @@ import type { PanelResult, RoundResult, Scores } from "@/lib/types";
 
 // One round of the Comedy Showdown. Everything that can run at once does:
 //   player panel render ──────────────┐
-//   rival move -> rival panel render ─┴-> Comic Critic (vision, blind A/B) -> stored round result
+//   rival move -> rival panel render ─┴-> Comic Critic (vision, blind A/B: scores, captions, Round 2 continuation) -> stored round result
 export const maxDuration = 60;
 
 const MATCH_ID = /^[a-z0-9-]{8,40}$/;
@@ -19,7 +20,6 @@ interface Body {
   matchId?: string;
   round?: number;
   blackCardId?: string;
-  twistCardId?: string | null;
   whiteCardId?: string | null;
   handIds?: string[];
   bubble?: string;
@@ -66,7 +66,8 @@ export async function POST(req: Request) {
     sketch = { type: `image/${m[1]}`, body: buf };
   }
 
-  // Round 1 names its Black Card; Round 2 builds on the stored Round 1 result, so the canon cannot be faked.
+  // Round 1 names its Black Card; Round 2 builds on the stored Round 1 result, so neither the canon nor the
+  // continuation line can be faked: the client never sends prompt text.
   let blackCard: string;
   let twist: string | null = null;
   let panelOne: string | null = null;
@@ -77,14 +78,14 @@ export async function POST(req: Request) {
     if (!card) return bad("Unknown Black Card.");
     blackCard = card.text;
   } else {
-    const twistCard = body.twistCardId ? findBlack(body.twistCardId, 2) : undefined;
-    if (!twistCard) return bad("Unknown Twist Card.");
     const r1 = await getJson<RoundResult>(`rounds/${matchId}/r1.json`);
     if (!r1) return bad("Round 1 for this match was not found. Start a new match.", 409);
+    const canonPanel = r1[r1.winner];
     blackCard = r1.blackCard;
-    twist = twistCard.text;
-    panelOne = panelStory(r1.blackCard, r1[r1.winner].whiteCard);
-    canonUrl = r1[r1.winner].imageUrl;
+    twist = r1.nextPrompt ?? NEXT_FALLBACK; // Round 1 records stored before continuations get the fallback line
+    const story = panelStory(r1.blackCard, canonPanel.whiteCard);
+    panelOne = canonPanel.narrator ? `${story} (Narrator caption: ${canonPanel.narrator})` : story;
+    canonUrl = canonPanel.imageUrl;
     canon = await readMediaUrl(canonUrl);
     if (!canon) return bad("Canon Panel 1 could not be loaded. Start a new match.", 409);
   }
@@ -137,31 +138,39 @@ export async function POST(req: Request) {
     const entryB: CriticEntry = { image: pb, joke: judgeLine(card, rival.card.text), fill: rival.card.text, bubble: rival.bubble };
     const blindOrder = Math.random() < 0.5 ? "ab" : "ba";
     const setup = panelOne
-      ? `Round 2, the final panel. Panel 1 of the strip (the same for both entries) showed: "${panelOne}". Each entry is a Panel 2 that fills this twist card: "${twist}".`
+      ? `Round 2, the final panel. Panel 1 of the strip (the same for both entries) showed: "${panelOne}". Each entry is a Panel 2 that fills this narrator continuation: "${twist}".`
       : `Round 1. Each entry fills this card: "${blackCard}".`;
     const [[urlA, urlB], verdict] = await Promise.all([
       Promise.all([
         putMedia(`panels/${base}-a-${nonce}.${ext(pa.type)}`, pa.body, pa.type),
         putMedia(`panels/${base}-b-${nonce}.${ext(pb.type)}`, pb.body, pb.type),
       ]),
-      judge({ setup, entries: blindOrder === "ab" ? [entryA, entryB] : [entryB, entryA] }).then((v) => (mark("critic"), v)),
+      judge({ setup, entries: blindOrder === "ab" ? [entryA, entryB] : [entryB, entryA], continuation: round === 1 }).then((v) => (mark("critic"), v)),
     ]);
     if (verdict.degraded) degraded.push("critic");
     mark("total");
-    const [scoresA, scoresB]: Scores[] = blindOrder === "ab" ? verdict.scores : [verdict.scores[1], verdict.scores[0]];
+    // Everything the Critic wrote comes back in blind order; map each pair back to the player (a) and the Rival (b).
+    const unswap = <T,>(pair: [T, T]): [T, T] => (blindOrder === "ab" ? pair : [pair[1], pair[0]]);
+    const [scoresA, scoresB]: Scores[] = unswap(verdict.scores);
+    const [narratorA, narratorB] = unswap(verdict.narrators);
+    if (!verdict.degraded && (!narratorA || !narratorB)) degraded.push("narrator");
 
     const multiplier = round === 2 ? 1.5 : 1;
-    const a: PanelResult = { side: "a", who: "YOU", imageUrl: urlA, bubble, whiteCard: white?.text ?? null, scores: scoresA };
-    const b: PanelResult = { side: "b", who: "AI RIVAL", imageUrl: urlB, bubble: rival.bubble, whiteCard: rival.card.text, gag: rival.gag, scores: scoresB };
+    const a: PanelResult = { side: "a", who: "YOU", imageUrl: urlA, bubble, whiteCard: white?.text ?? null, narrator: narratorA ?? narratorFallback(card, white?.text ?? null), scores: scoresA };
+    const b: PanelResult = { side: "b", who: "AI RIVAL", imageUrl: urlB, bubble: rival.bubble, whiteCard: rival.card.text, gag: rival.gag, narrator: narratorB ?? narratorFallback(card, rival.card.text), scores: scoresB };
+    const winner = a.scores.total >= b.scores.total ? "a" : "b";
+    // Round 2 continues from whichever panel became canon, using that panel's own continuation line.
+    const nextPrompt = verdict.nextPrompts ? unswap(verdict.nextPrompts)[winner === "a" ? 0 : 1] : undefined;
     const result: RoundResult = {
       matchId,
       round,
       multiplier,
       blackCard,
       twistCard: twist,
+      ...(nextPrompt ? { nextPrompt } : {}),
       a,
       b,
-      winner: a.scores.total >= b.scores.total ? "a" : "b",
+      winner,
       roast: verdict.roast,
       canonImageUrl: canonUrl,
       timings,

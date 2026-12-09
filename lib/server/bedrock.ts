@@ -1,6 +1,7 @@
 import "server-only";
 import { BedrockRuntimeClient, ConverseCommand, type ContentBlock, type ImageFormat } from "@aws-sdk/client-bedrock-runtime";
 import { fillBlank, type WhiteCard } from "@/lib/deck";
+import { cleanNextPrompt, fitLine, NARRATOR_MAX, NEXT_FALLBACK, NEXT_MAX } from "@/lib/narrator";
 import type { Scores } from "@/lib/types";
 
 // Amazon Bedrock plays the AI Rival and the Comic Critic. The Amplify `bedrock` integration pins the model
@@ -51,7 +52,7 @@ export async function rivalMove(opts: { card: string; panelOne: string | null; h
   const { card, panelOne, hand } = opts;
   const list = hand.map((c, i) => `${i}: "${fillBlank(card, c.text)}"`).join("\n");
   const scene = panelOne
-    ? `Panel 1 of the strip showed: "${panelOne}"\nThis is Panel 2. The twist card to fill: "${card}"`
+    ? `Panel 1 of the strip showed: "${panelOne}"\nThis is Panel 2, a few seconds later. The narrator line to fill: "${card}"`
     : `The card to fill: "${card}"`;
   try {
     const text = await ask(
@@ -90,6 +91,8 @@ export interface CriticEntry {
 
 export interface Verdict {
   scores: [Scores, Scores]; // in the same order as the entries
+  narrators: [string | null, string | null]; // caption box lines, same order; null when the Critic gave none
+  nextPrompts: [string, string] | null; // Round 1 only: each panel's own Panel 2 continuation, always holding one `_____`
   roast: string;
   degraded: boolean;
 }
@@ -97,14 +100,20 @@ export interface Verdict {
 const RUBRIC =
   "Score each entry on three bars. visual (0-40): the visual gag, the staging and the comic timing as actually drawn. comedy (0-35): the overall laugh; a crisp physical or visual gag with a short or empty speech bubble is just as strong as a witty caption, so do not favor wordy puns or long sentences over a funny drawing. fit (0-25): how well the drawing, plus its card or freestyle idea, lands the card's blank. Playing a card earns nothing extra over freestyle.";
 
+const NARRATOR_RULE = `For each entry, also write its narrator caption: one line of classic comic-book Narrator Caption Box text (${NARRATOR_MAX} characters maximum) in a punchy third-person comic narrator voice that tells the reader what is happening in that panel as actually drawn, so the panel reads clearly even with no speech bubble. Do not repeat the speech bubble word for word.`;
+
+const CONTINUATION_RULE = `For each entry, also write the narrator line that opens Panel 2 of that entry's own strip: one line (${NEXT_MAX} characters maximum) that starts with a time or place jump such as "FIVE SECONDS LATER," or "MEANWHILE," and continues that panel's own characters and action into a new moment, with exactly one blank written as five underscores (_____) for a player to fill. PG-13. Example: "FIVE SECONDS LATER, the spin instructor hits the emergency brake, revealing _____."`;
+
 /**
  * The Comic Critic judges two anonymous entries blind (ENTRY 1 and ENTRY 2, in whatever order the caller
- * shuffled them), looking at the rendered panels, then roasts both by what is drawn in them.
+ * shuffled them), looking at the rendered panels, then roasts both by what is drawn in them. In the same
+ * reply it captions each panel and, in Round 1, writes each panel's own Round 2 continuation.
  */
-export async function judge(opts: { setup: string; entries: [CriticEntry, CriticEntry] }): Promise<Verdict> {
-  const { setup, entries } = opts;
+export async function judge(opts: { setup: string; entries: [CriticEntry, CriticEntry]; continuation: boolean }): Promise<Verdict> {
+  const { setup, entries, continuation } = opts;
   const brief = (e: CriticEntry, n: number) =>
     `ENTRY ${n}: "${e.joke}". The blank is filled by ${e.fill ? `the card "${e.fill}"` : "the entry's own drawn idea"}. Speech bubble: ${e.bubble ? `"${e.bubble}"` : "none (a silent panel)"}.`;
+  const shape = `{"entry1":{"visual":n,"comedy":n,"fit":n},"entry2":{"visual":n,"comedy":n,"fit":n},"narrator1":"...","narrator2":"...",${continuation ? '"nextPrompt1":"... _____ ...","nextPrompt2":"... _____ ...",' : ""}"roast":"..."}`;
   try {
     const text = await ask(
       [
@@ -113,22 +122,35 @@ export async function judge(opts: { setup: string; entries: [CriticEntry, Critic
         { text: "ENTRY 2:" },
         imageBlock(entries[1].image),
         {
-          text: `${setup}\n${brief(entries[0], 1)}\n${brief(entries[1], 2)}\n\n${RUBRIC}\nThen write a punchy roast of exactly two short sentences (40 words maximum in total) that names one specific drawn detail from each panel. Refer to each panel by what is drawn in it, never as "entry 1" or "entry 2". Reply with JSON only: {"entry1":{"visual":n,"comedy":n,"fit":n},"entry2":{"visual":n,"comedy":n,"fit":n},"roast":"..."}`,
+          text: `${setup}\n${brief(entries[0], 1)}\n${brief(entries[1], 2)}\n\n${RUBRIC}\nThen write a punchy roast of exactly two short sentences (40 words maximum in total) that names one specific drawn detail from each panel. Refer to each panel by what is drawn in it, never as "entry 1" or "entry 2".\n${NARRATOR_RULE}${continuation ? `\n${CONTINUATION_RULE}` : ""}\nReply with JSON only: ${shape}`,
         },
       ],
-      "You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and a dry, affectionate wit. You judge a PG-13 comic battle blind: you do not know who made either entry, so judge only what is actually drawn and written. Keep roasts playful, never cruel, no real people or brands. Reply with one JSON object and nothing else.",
-      12_000,
-      700,
+      "You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and a dry, affectionate wit. You judge a PG-13 comic battle blind: you do not know who made either entry, so judge only what is actually drawn and written. Keep roasts and captions playful, never cruel, no real people or brands. Reply with one JSON object and nothing else.",
+      15_000,
+      1000,
     );
     type Bars = { visual?: unknown; comedy?: unknown; fit?: unknown };
-    const j = parseJson<{ entry1?: Bars; entry2?: Bars; roast?: string }>(text);
+    const j = parseJson<{ entry1?: Bars; entry2?: Bars; narrator1?: unknown; narrator2?: unknown; nextPrompt1?: unknown; nextPrompt2?: unknown; roast?: string }>(text);
     if (!j.entry1 || !j.entry2) throw new Error("critic reply is missing an entry");
-    return { scores: [toScores(j.entry1), toScores(j.entry2)], roast: trimRoast(j.roast) || "Both panels showed up. One of them showed off.", degraded: false };
+    const caption = (s: unknown) => fitLine(s, NARRATOR_MAX) || null;
+    return {
+      scores: [toScores(j.entry1), toScores(j.entry2)],
+      narrators: [caption(j.narrator1), caption(j.narrator2)],
+      nextPrompts: continuation ? [cleanNextPrompt(j.nextPrompt1), cleanNextPrompt(j.nextPrompt2)] : null,
+      roast: trimRoast(j.roast) || "Both panels showed up. One of them showed off.",
+      degraded: false,
+    };
   } catch (e) {
     console.warn("[bedrock] critic fallback:", (e as Error).message);
     // Keep the reveal alive with an even-handed score that ignores card, caption length and who drew it.
     const guess = (): Scores => toScores({ visual: 26 + Math.floor(Math.random() * 9), comedy: 21 + Math.floor(Math.random() * 9), fit: 15 + Math.floor(Math.random() * 6) });
-    return { scores: [guess(), guess()], roast: "My reading glasses fogged up, so I judged on pure vibes. The vibes were loud on both sides.", degraded: true };
+    return {
+      scores: [guess(), guess()],
+      narrators: [null, null],
+      nextPrompts: continuation ? [NEXT_FALLBACK, NEXT_FALLBACK] : null,
+      roast: "My reading glasses fogged up, so I judged on pure vibes. The vibes were loud on both sides.",
+      degraded: true,
+    };
   }
 }
 

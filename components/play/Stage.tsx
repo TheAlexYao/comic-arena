@@ -4,7 +4,9 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { music, sfx, typeOut, type TypeJob, type Voice } from "@/lib/client/audio";
 import { BURST, reducedMotion } from "@/lib/client/shapes";
+import { panelCaption } from "@/lib/narrator";
 import type { PanelResult, RoundResult } from "@/lib/types";
+import NarratorBox from "../NarratorBox";
 
 const PRESS = ["INKING OUTLINES", "LAYING HALFTONES", "LETTERING SPEECH BUBBLES", "PRINTING BOTH PLATES"];
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -28,13 +30,14 @@ function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] 
   return [
     bubble ? `"${bubble}"? Bold opening. The Rival is already sweating ink.` : "A silent panel. Mysterious. Possibly a cry for help.",
     card ? `${card}? In this economy? I respect it.` : "Freestyle. Your drawing fills the blank. Brave, possibly reckless.",
-    round === 2 ? "Plot twist incoming. Continuity department, brace yourselves!" : "Inking the outlines. Somebody hold my beret.",
+    round === 2 ? "Five seconds later, same characters. Continuity department, brace yourselves!" : "Inking the outlines. Somebody hold my beret.",
     "Lettering the speech bubbles. Spellcheck is on. Allegedly.",
   ];
 }
 
-function Side({ p, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome }: {
+function Side({ p, caption, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome }: {
   p: PanelResult | null;
+  caption: string;
   cls: "a" | "b";
   plateLabel: string;
   back: React.ReactNode;
@@ -79,8 +82,11 @@ function Side({ p, cls, plateLabel, back, flipped, line, speaking, scoring, mult
         <div className="inner">
           <div className="face back">{back}</div>
           <div className="face front">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            {p && <img src={p.imageUrl} alt={`${cls === "a" ? "Your" : "AI Rival's"} panel${p.bubble ? `: "${p.bubble}"` : ""}`} />}
+            <NarratorBox text={caption} />
+            <div className="pic">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              {p && <img src={p.imageUrl} alt={`${cls === "a" ? "Your" : "AI Rival's"} panel${p.bubble ? `: "${p.bubble}"` : ""}`} />}
+            </div>
           </div>
         </div>
         <div className="total" aria-label={`Total ${total}`}>{scoring ? shown : 0}</div>
@@ -101,7 +107,7 @@ function Side({ p, cls, plateLabel, back, flipped, line, speaking, scoring, mult
         {p && (
           <div className="extras">
             {p.whiteCard ? <span className="chip-pts">CARD · {p.whiteCard}</span> : <span className="chip-pts">FREESTYLE · OWN DRAWING</span>}
-            {mult !== 1 && <span className="chip-x">×{mult} TWIST</span>}
+            {mult !== 1 && <span className="chip-x">×{mult} FINALE</span>}
           </div>
         )}
       </div>
@@ -226,6 +232,8 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
   const winner = result?.winner;
   const mult = result?.multiplier ?? 1;
   const tie = result ? result.a.scores.total === result.b.scores.total : false;
+  const roundCard = result ? (result.round === 1 ? result.blackCard : result.twistCard) : null;
+  const caption = (p: PanelResult | undefined) => (p ? panelCaption(p, roundCard) : "");
 
   const plateBack = (label: string, img: string | null, caption: string) => (
     <>
@@ -249,8 +257,8 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
         </div>
       </div>
       <div className="duel">
-        <Side p={result?.a ?? null} cls="a" plateLabel={`PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} />
-        <Side p={result?.b ?? null} cls="b" plateLabel={`PANEL ${round}B`} back={plateBack("PLATE B", null, "RIVAL SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} />
+        <Side p={result?.a ?? null} caption={caption(result?.a)} cls="a" plateLabel={`PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} />
+        <Side p={result?.b ?? null} caption={caption(result?.b)} cls="b" plateLabel={`PANEL ${round}B`} back={plateBack("PLATE B", null, "RIVAL SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} />
       </div>
       {!result && !error && (
         <div className="ticker">

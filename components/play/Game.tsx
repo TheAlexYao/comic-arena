@@ -5,9 +5,11 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { dealHand, drawBlack, type BlackCard, type WhiteCard as Card } from "@/lib/deck";
 import { music, sfx } from "@/lib/client/audio";
+import { NEXT_FALLBACK, panelCaption } from "@/lib/narrator";
 import { BADGE } from "@/lib/client/shapes";
 import type { RoundResult } from "@/lib/types";
 import BlankText from "../BlankText";
+import NarratorBox from "../NarratorBox";
 import SoundControls from "../SoundControls";
 import SketchPad, { type SketchPadHandle } from "./SketchPad";
 import Slam from "./Slam";
@@ -15,7 +17,8 @@ import Stage from "./Stage";
 import WhiteCard from "./WhiteCard";
 import "./play.css";
 
-// slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock) -> stage; Round 2 opens with the twist slam.
+// slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock) -> stage; Round 2 opens with the
+// "WHAT HAPPENS NEXT?" slam showing the narrator continuation the Critic wrote for Canon Panel 1.
 type Phase = "slam" | "pick" | "draw" | "stage" | "twist";
 const SPRINT = 60;
 const REACT = ["Bold line. Bolder choice.", "That is either a pigeon or a lawsuit.", "Keep going, the clock loves drama.", "I have seen worse. On purpose."];
@@ -26,7 +29,6 @@ interface Payload {
   matchId: string;
   round: 1 | 2;
   blackCardId: string;
-  twistCardId: string | null;
   whiteCardId: string | null;
   handIds: string[];
   bubble: string;
@@ -37,7 +39,7 @@ export default function Game() {
   const router = useRouter();
   const [matchId] = useState(newMatchId);
   const [black] = useState<BlackCard>(() => drawBlack(1));
-  const [twist, setTwist] = useState<BlackCard | null>(null);
+  const [twist, setTwist] = useState<string | null>(null); // Round 2's prompt: Canon Panel 1's tailored continuation
   const [round, setRound] = useState<1 | 2>(1);
   const [phase, setPhase] = useState<Phase>("slam");
   const [hand, setHand] = useState<Card[]>(() => dealHand());
@@ -109,7 +111,6 @@ export default function Game() {
         matchId,
         round,
         blackCardId: black.id,
-        twistCardId: twist?.id ?? null,
         whiteCardId: picked,
         handIds: hand.map((c) => c.id),
         bubble: bubble.trim(),
@@ -122,7 +123,7 @@ export default function Game() {
         void send(body);
       }, 650);
     },
-    [locked, matchId, round, black.id, twist, picked, hand, bubble, send],
+    [locked, matchId, round, black.id, picked, hand, bubble, send],
   );
 
   // The 60-second sprint clock runs only on Step 2; at zero it locks in whatever is on the pad.
@@ -153,8 +154,8 @@ export default function Game() {
     sfx("select");
     if (round === 1) {
       setResults([current]);
-      const t = drawBlack(2);
-      setTwist(t);
+      // The server reads the same continuation from its stored Round 1 record; this copy is only for display.
+      setTwist(current.nextPrompt ?? NEXT_FALLBACK);
       setRound(2);
       setHand(dealHand(usedIds.current));
       setPicked(null);
@@ -162,7 +163,7 @@ export default function Game() {
       setDoodle(null);
       setCurrent(null);
       advanced.current = false;
-      setQuip((q) => ({ text: "Same characters, new chaos. Fill the twist.", n: q.n + 1 }));
+      setQuip((q) => ({ text: "Same characters, five seconds later. Fill the blank.", n: q.n + 1 }));
       setPhase("twist");
       return;
     }
@@ -183,10 +184,10 @@ export default function Game() {
   const rival = all.reduce((s, r) => s + Math.round(r.b.scores.total * r.multiplier), 0);
   const canon = results[0] ? results[0][results[0].winner] : null;
   const pickedCard = hand.find((c) => c.id === picked) ?? null;
-  const cardText = round === 1 ? black.text : (twist?.text ?? "");
+  const cardText = round === 1 ? black.text : (twist ?? "");
   const clockCls = left <= 10 ? " panic" : left <= 15 ? " warn" : "";
   const building = phase === "slam" || phase === "twist" || phase === "pick" || phase === "draw";
-  const label = phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : phase === "draw" ? "DRAW IT!" : round === 2 ? "PLOT TWIST" : "PICK YOUR PLAY";
+  const label = phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : phase === "draw" ? "DRAW IT!" : round === 2 ? "WHAT HAPPENS NEXT?" : "PICK YOUR PLAY";
   const critic = (
     <div className="critic">
       <span className="badge"><i /><b>!?</b></span>
@@ -220,19 +221,22 @@ export default function Game() {
       </header>
 
       {phase === "slam" && <Slam kind="black" text={black.text} onDone={toPick} />}
-      {phase === "twist" && twist && <Slam kind="twist" text={twist.text} onDone={toPick} />}
+      {phase === "twist" && twist && <Slam kind="twist" text={twist} onDone={toPick} />}
 
       {building && (
         <section className="step pick" hidden={phase === "draw"} aria-label="Step 1: pick your play">
           <div className={`prompt-area r${round}`}>
             {round === 2 && canon && (
               <figure className="canon-thumb">
-                {canonImg("")}
-                <figcaption><b>CANON</b> · PANEL 1</figcaption>
+                <NarratorBox text={panelCaption(canon, black.text)} />
+                <div className="pic">
+                  {canonImg("")}
+                  <figcaption><b>CANON</b> · PANEL 1</figcaption>
+                </div>
               </figure>
             )}
             <div className={round === 1 ? "bcard" : "twistcard"}>
-              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : "ISSUE #02 · PLOT TWIST · 1.5X"}</span>
+              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : "PANEL 2 · WHAT HAPPENS NEXT? · 1.5X"}</span>
               <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
             </div>
           </div>
@@ -315,7 +319,7 @@ export default function Game() {
           onRetry={() => { sfx("select"); if (current && round === 2) return void next(); if (sent) void send(sent); }}
           onNext={next}
           busyNext={publishing}
-          nextLabel={round === 1 ? "PLOT TWIST! ROUND 2 →" : publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC STRIP →"}
+          nextLabel={round === 1 ? "WHAT HAPPENS NEXT? →" : publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC STRIP →"}
         />
       )}
     </main>

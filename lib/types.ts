@@ -15,6 +15,7 @@ export interface PanelResult {
   bubble: string;
   whiteCard: string | null;
   gag?: string;
+  narrator: string; // the yellow Narrator Caption Box line (strips stored before captions get a fallback on read)
   scores: Scores;
 }
 
@@ -23,7 +24,8 @@ export interface RoundResult {
   round: 1 | 2;
   multiplier: number;
   blackCard: string; // the Round 1 prompt
-  twistCard: string | null; // the Round 2 twist
+  twistCard: string | null; // Round 2: the narrator continuation it filled (older rounds: a random Plot Twist card)
+  nextPrompt?: string; // Round 1 only: the winning Canon Panel 1's tailored Panel 2 continuation, holding one `_____`
   a: PanelResult;
   b: PanelResult;
   winner: "a" | "b";
@@ -38,7 +40,7 @@ export interface ComicRecord {
   id: string;
   createdAt: string;
   blackCard: string;
-  twistCard: string;
+  twistCard: string; // the Round 2 prompt: a narrator continuation (older strips: a Plot Twist card)
   canon: PanelResult[]; // panel 1, panel 2
   cut: PanelResult[]; // the two panels that lost
   roasts: string[];

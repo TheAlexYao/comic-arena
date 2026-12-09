@@ -138,7 +138,7 @@ const SketchPad = forwardRef<SketchPadHandle, { locked: boolean; onStroke?: (n: 
     <div className="pad-work">
       <div className="paper">
         <canvas ref={cv} aria-label="Sketch pad: draw your gag" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
-        {count === 0 && <span className="hint">Sketch the gag — rough stick figures work great!</span>}
+        {count === 0 && <span className="hint">Sketch the gag. Rough stick figures work great!</span>}
         <div className="lockstamp">LOCKED IN!</div>
       </div>
       <div className="tools">

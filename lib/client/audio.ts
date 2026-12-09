@@ -222,10 +222,12 @@ export const sound = {
 };
 
 // ---------- Ace Attorney-style speech blips ----------
-export type Voice = "critic" | "player" | "rival";
+export type Voice = "critic" | "player" | "rival" | "narrator";
 
-// critic: a smug mid-range square with a quick downward flick; player: a warm low triangle; rival: a bright, clipped square
+// critic: a smug mid-range square with a quick downward flick; player: a warm low triangle; rival: a bright, clipped square;
+// narrator: a deep, steady sawtooth with a long tail, the comic caption-box voice
 const VOICES: Record<Voice, { base: number; type: OscillatorType; spread: number; d: number; g: number; drop: number }> = {
+  narrator: { base: 150, type: "sawtooth", spread: 0.04, d: 0.07, g: 0.045, drop: 0.86 },
   critic: { base: 560, type: "square", spread: 0.12, d: 0.045, g: 0.035, drop: 0.82 },
   player: { base: 330, type: "triangle", spread: 0.1, d: 0.05, g: 0.07, drop: 0.9 },
   rival: { base: 760, type: "square", spread: 0.06, d: 0.035, g: 0.03, drop: 0.95 },

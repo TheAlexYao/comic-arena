@@ -4,13 +4,13 @@ import { useEffect } from "react";
 import { sfx } from "@/lib/client/audio";
 import BlankText from "../BlankText";
 
-/** Full-screen card slam: the Round 1 Black Card, or the Round 2 Plot Twist. Click anywhere to skip. */
+/** Full-screen card slam: the Round 1 Black Card, or Panel 2's tailored narrator continuation. Click anywhere to skip. */
 export default function Slam({ kind, text, onDone }: { kind: "black" | "twist"; text: string; onDone: () => void }) {
   useEffect(() => {
     if (kind === "twist") {
       sfx("sting");
       const t = setTimeout(() => sfx("slam"), 380);
-      const d = setTimeout(onDone, 3600);
+      const d = setTimeout(onDone, 4600); // the continuation is a longer line, so it holds a beat longer
       return () => { clearTimeout(t); clearTimeout(d); };
     }
     sfx("whoosh");
@@ -22,13 +22,13 @@ export default function Slam({ kind, text, onDone }: { kind: "black" | "twist"; 
 
   if (kind === "twist") {
     return (
-      <div className="slam twist" onClick={onDone} role="dialog" aria-label={`Plot twist: ${text.replace("_____", "blank")}`}>
+      <div className="slam twist" onClick={onDone} role="dialog" aria-label={`Panel 2, what happens next: ${text.replace("_____", "blank")}`}>
         <div className="band" />
         <div className="tcard">
           <span className="k">ISSUE #02 · ROUND 2 · FINAL PANEL</span>
-          <strong className="head">PLOT TWIST!</strong>
+          <strong className="head"><small>PANEL 2 ·</small> WHAT HAPPENS NEXT?</strong>
           <span className="rule"><BlankText text={text} /></span>
-          <b className="chip">1.5X POINTS</b>
+          <b className="chip">1.5X FINALE</b>
         </div>
         <span className="skip">TAP TO SKIP</span>
       </div>

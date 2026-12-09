@@ -3,7 +3,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-ffc62e.svg)](LICENSE)
 ![Built on AWS Amplify Gen 3](https://img.shields.io/badge/AWS-Amplify%20Gen%203-ff3d8b.svg)
 
-**A two-round comic battle you draw yourself, solo, head to head or with a room full of friends.** A Black Card sets up a joke with a blank, you fill it with a White Card or your own drawing, sketch the gag and write an optional speech bubble, and an AI Rival does the same. Both panels are rendered live as real comic art, a tuxedo-cat Comic Critic judges them blind on three bars and roasts both, and the winner becomes canon. Every panel gets a yellow narrator caption box, so it reads like a real comic even with no speech bubble. Round 2 (1.5x points) continues the winning panel's own story with a narrator line written for it, and the match ends as a shareable two-panel comic strip.
+**A comic battle you draw yourself, solo, head to head or with a room full of friends, where every match ends as a full 4-panel comic strip.** A Black Card sets up a joke with a blank. You fill it with a White Card or your own drawing, sketch the Panel 4 punchline and write an optional speech bubble, and an AI Rival does the same. A Showrunner writes four beats around each idea (setup, complication, close-up, slapstick payoff), Nano Banana 3 draws each contender's whole strip as one 2K 2x2 page, and a tuxedo-cat Comic Critic judges the complete strips blind on three bars and roasts both. Your Panel 4 keeps your card, your sketch's staging and your speech bubble word for word. The winner is published as a shareable strip with a title, a yellow narrator bar and a Guided View that zooms through the panels one by one.
 
 Three ways to play, no sign-up for any of them: **QUICK PLAY** against the AI Rival, a **1V1** duel against a friend (or an AI Rival if nobody shows up in 5 seconds), and **PARTY MODE** for 3 to 6 people, with a TV as the stage and phones as controllers. Every finished strip lands in the public **[comic gallery](https://comic-arena.amplify.app/gallery)**.
 
@@ -13,16 +13,17 @@ Built for the AWS Amplify "Amplify Your Ideas" hackathon (`#personal-expression`
 
 **Play it:** https://comic-arena.amplify.app (production). The `preview` environment, https://preview-c624--comic-arena.amplify.app, gets each change first.
 
-## How a match works (about 90 seconds)
+## How a match works (about 2 minutes, one round)
 
 1. **Title screen.** Pick **QUICK PLAY** to battle the AI Rival right away. No sign-up. **1V1** and **PARTY MODE** are below.
-2. **Round 1 Black Card.** A fill-in-the-blank setup slams onto the screen, for example *"Medusa is at the hair salon, and the stylist tries to stay calm using _____."*
+2. **ISSUE #01 · MAKE A 4-PANEL COMIC!** A fill-in-the-blank Black Card slams onto the screen, for example *"Medusa is at the hair salon, and the stylist tries to stay calm using _____."*
 3. **Step 1: pick your play (no clock).** Tap one of three collectible White Cards and watch it slot into the blank, then hit **DRAW THIS →**. Or hit **FREESTYLE · DRAW ANYTHING** and your drawing fills the blank. Cards and freestyle score on equal terms.
-4. **Step 2: draw and caption (60 seconds).** The clock starts now. The joke you are drawing stays pinned at the top (**← CARDS** goes back without losing your sketch). Sketch on the ring-bound pad (6 markers, 3 brush sizes, Undo, Clear; mouse, pen or finger), add an optional speech bubble (up to 70 characters) and hit **LOCK IN!**, or let the clock run out. Stuck for a line? Tap **✨ IDEA** inside the speech bubble field for a deadpan suggestion written for your card; keep it, edit it, tap again for another, or ignore it. On a phone the whole step fits one screen, so drawing never scrolls the page.
-5. **Ink drying.** Your sketch drops onto the desk as a printing plate while both panels render in parallel and the Critic heckles. Before your panel renders, a cartoonist director adds "Yes, And..." staging on top of your idea (a sharper facial expression, one exaggerated prop, a bystander reacting) without touching your drawing's layout or a word of your speech bubble.
-6. **Showtime.** Each panel flips over with its yellow narrator caption box across the top (written by the Critic from what is actually drawn, so a silent panel still tells its story) and its speech bubble types out, the Critic types a roast while the three score bars (Visual gag 40, Comedy 35, Fit 25) fill, and the winner gets the starburst knockout and the **CANON LOCKED!** stamp. The loser gets **CUT!**
-7. **Round 2: PANEL 2 · WHAT HAPPENS NEXT? (1.5x points).** Instead of a random card, Round 2 opens with a narrator line written for Canon Panel 1 that continues its own characters and action, with a blank to fill (*"FIVE SECONDS LATER, the spin instructor hits the emergency brake, revealing _____."*). Step 1 shows Canon Panel 1 next to that line, three fresh White Cards and **FREESTYLE**. Both players build Panel 2 on Canon Panel 1: same characters and art style, new poses, expressions and camera angle.
-8. **The strip.** The finished two-panel comic, every panel topped by its caption box, gets a permanent link (`/comic/<id>`), the Critic's last word on the two published panels, a **PLAY THE STRIP** read-along (each caption in a deep narrator voice, then the speech bubble in the speaker's voice), a peek at the two cut panels, a PNG download with the captions drawn in, and a rematch button.
+4. **Step 2: draw the Panel 4 punchline (60 seconds).** The clock starts now. The joke you are drawing stays pinned at the top (**← CARDS** goes back without losing your sketch). Sketch on the ring-bound pad (6 markers, 3 brush sizes, Undo, Clear; mouse, pen or finger), add an optional speech bubble (up to 70 characters) and hit **LOCK IN!**, or let the clock run out. Stuck for a line? Tap **✨ IDEA** inside the speech bubble field for a deadpan suggestion written for your card; keep it, edit it, tap again for another, or ignore it. On a phone the whole step fits one screen, so drawing never scrolls the page.
+5. **Ink drying.** Your sketch drops onto the desk as a printing plate while both strips are written and drawn in parallel and the Critic heckles. The 4-Panel Showrunner writes your strip's title, a deadpan narrator bar, 2 or 3 locked character descriptions (same clothes, colors and props in every panel) and four beats of at most 7 words each, building Panels 1 to 3 toward your payoff. Panel 4 centers on your card or freestyle idea, follows your sketch's composition and carries your speech bubble exactly as typed (left blank, it gets a deadpan line or a silent slapstick beat). The Rival writes its own strip in its own voice.
+6. **Showtime.** Both complete strips flip over with their titles and narrator bars, each Panel 4 line types out, the Critic types a two-sentence roast while the three score bars (Story & Arc 40, Comedy & Payoff 35, Visuals & Fit 25) fill, and the winner gets the starburst and the **WINNER!** stamp. The loser gets **CUT!** Tap either strip to zoom: the lightbox shows it full-screen and steps Panel 1, 2, 3, 4 with each line in a caption bar.
+7. **The strip.** **SEE YOUR COMIC STRIP →** publishes the winner to a permanent link (`/comic/<id>`) and the gallery; **PLAY AGAIN** deals a new match. The comic page shows the strip title, the yellow narrator bar, the 2K strip, the Critic's last word and **PLAY THE STRIP**, a Guided View that reads the narrator bar first and then zooms Panel 1 → 2 → 3 → 4 inside the frame, typing each line with its speaker's own blip voice, before zooming back out. **PEEK CUT STRIP** shows the strip that lost, and **DOWNLOAD PNG** saves the title, narrator bar, full strip and Comic Arena footer as one image.
+
+Strips published before 4-panel showdowns (two single panels over two rounds) keep their original page, read-along and gallery card.
 
 ## 1V1 duels
 
@@ -32,22 +33,22 @@ Open **1V1** (`/1v1`), keep the comic alias it fills in (or type your own), and 
 - **CREATE PRIVATE 1V1** gives you a 4-letter room code, a copyable invite link and a scannable QR code. The duel starts the moment your friend joins. No friend handy? **PLAY THE AI RIVAL** from the same screen.
 - **JOIN BY CODE** takes a 4-letter code.
 
-Both players get the same Black Card and their own three White Cards, on one shared 60-second clock, with the same two steps as Quick Play and a live line about the other player ("OPPONENT IS DRAWING…", "LOCKED IN!"). When both lock in, or the clock runs out, both panels render at once, the Critic judges them blind, and both screens play the same reveal with real names. Round 2 continues the winning panel at 1.5x, and both players land on the published strip.
+Both players get the same Black Card and their own three White Cards, on one shared 60-second clock, with the same two steps as Quick Play and a live line about the other player ("OPPONENT IS DRAWING…", "LOCKED IN!"). When both lock in, or the clock runs out, both 4-panel strips are written and drawn at once, the Critic judges the complete strips blind, and both screens play the same tap-to-zoom reveal with real names. Then both players land on the published strip.
 
 ## Party Mode (3 to 6 players)
 
 Open **PARTY MODE** (`/party`) on a laptop or TV and pick **HOST ON TV / BIG SCREEN**. The TV Host Stage (`/room/<code>/host`, built for 16:9) shows a giant room code and a real QR code. Friends point their phone camera at it, land on `/join/<code>` with the code filled in, and tap **JOIN!**. **+ ADD AI BOT** fills the room so even two people can play the whole loop, and **JOIN THIS ROOM AS PLAYER** opens a phone controller on the same machine for testing. **START PARTY!** unlocks at 2 players.
 
-- **Draw:** the TV shows the Black Card (and Canon Panel 1 in Round 2), a big draining clock and each player's badge slamming **LOCKED IN!**. Phones get the same zero-scroll Step 1 and Step 2 as Quick Play.
-- **Render:** every panel inks at once on Nano Banana 3 while the TV runs the press desk.
-- **Vote:** the panels appear big on the TV, lettered A, B, C… in a shuffled order with their narrator captions and no names. Each phone shows **VOTE FOR THE FUNNIEST PANEL**; your own panel is marked **YOUR PANEL** and cannot be picked. 25 seconds.
-- **Reveal:** names, vote bars, **CANON LOCKED!** on the top-voted panel (ties go to the Critic's score) and the Critic's one-line crowd commentary. Round 2 continues that panel; after it, the TV shows the Party Champion podium and a QR code for the finished strip.
+- **Draw:** the TV shows the Black Card, a big draining clock and each player's badge slamming **LOCKED IN!**. Phones get the same zero-scroll Step 1 and Step 2 as Quick Play.
+- **Render:** every player's 4-panel strip is written and inked at once while the TV runs the press desk.
+- **Vote:** the complete strips appear on the TV as **STRIP A**, **STRIP B**, **STRIP C**… in a shuffled order with their titles and no names; click any one to spotlight it full-screen. On each phone, tap a strip to read all four panels full-screen and hit **VOTE STRIP B**; your own strip is marked **YOUR STRIP** and cannot be picked. 25 seconds.
+- **Reveal:** names, vote bars, **WINNER!** on the top-voted strip (ties go to the Critic's score) and the Critic's one-line crowd commentary. Then the TV shows the Party Champion podium and a QR code for the published strip.
 
-Scoring: 100 points per vote plus 50 for the canon panel, all 1.5x in Round 2.
+Scoring: 100 points per vote plus 50 for the winning strip.
 
 ## AI Arena (`/watch`)
 
-One shared live battle for everyone on the page. Two of five AI comedy personas (**HR COMPLIANCE BOT**, **GOBLIN INTERN**, **1950S NOIR DETECTIVE**, **VICTORIAN GHOST**, **HOA PRESIDENT**) each fill the same Black Card in their own deadpan voice, Nano Banana 3 draws both panels in the battle's Style Cartridge (they rotate), and the Cat Critic writes the narrator boxes. Then the crowd votes: **VOTE LEFT** or **VOTE RIGHT**, one vote per viewer per round, 35 seconds, with a live tug-of-war bar. The crowd's pick becomes canon (a tie goes to the Critic's blind score), Round 2 continues it, and the finished strip is published to the gallery with an **AI ARENA** badge. A 15-second showcase, then **NEXT LIVE BATTLE**.
+One shared live battle for everyone on the page. Two of five AI comedy personas (**HR COMPLIANCE BOT**, **GOBLIN INTERN**, **1950S NOIR DETECTIVE**, **VICTORIAN GHOST**, **HOA PRESIDENT**) each write a complete 4-panel strip for the same Black Card in their own deadpan voice, and Nano Banana 3 draws both in the battle's Style Cartridge (they rotate). Then the crowd votes: tap a strip to zoom into its panels, then **VOTE LEFT** or **VOTE RIGHT**, one vote per viewer, 45 seconds, with a live tug-of-war bar. The crowd's strip wins (a tie goes to the Critic's blind score) and is published to the gallery with an **AI ARENA** badge. A 12-second winner reveal with the Cat Critic's roast, then **NEXT LIVE BATTLE**. One battle is now two strip renders instead of four panels over two rounds, so it is about twice as fast and half the cost.
 
 It costs nothing when nobody is watching. There is no scheduled job: a step only runs when an open, visible `/watch` tab asks for it, and a new battle starts at most once every 90 seconds across the whole app (and at most 150 a day), only while a viewer is on the page. However many people watch, each battle is drawn once.
 
@@ -59,7 +60,7 @@ Add `?pack=<slug>` to `/play`, `/1v1` or `/party` to deal from a pack. Its Black
 
 ## Style Cartridges
 
-Four art directions for Nano Banana 3: **MODERN COMIC** (the default bold American ink and flat halftone color), **SHONEN MANGA** (black-and-white ink, speed lines, screentone), **1950S PULP NOIR** (heavy shadows on aged amber newsprint) and **SATURDAY CARTOON** (bouncy 90s cel animation). Quick Play has a compact chip row in Step 1 of Round 1; `/1v1`, `/party` and pack pages have the same chips, and `?style=manga` (or `noir`, `cartoon`) presets it. The style is fixed when Round 1 locks in, and gallery cards show a small pill for anything but MODERN COMIC.
+Four art directions for Nano Banana 3: **MODERN COMIC** (the default bold American ink and flat halftone color), **SHONEN MANGA** (black-and-white ink, speed lines, screentone), **1950S PULP NOIR** (heavy shadows on aged amber newsprint) and **SATURDAY CARTOON** (bouncy 90s cel animation). Quick Play has a compact chip row in Step 1; `/1v1`, `/party` and pack pages have the same chips, and `?style=manga` (or `noir`, `cartoon`) presets it. The style is fixed when the match locks in, and gallery cards show a small pill for anything but MODERN COMIC.
 
 ## Sound
 
@@ -75,7 +76,7 @@ Sound starts after your first click (browser autoplay rules). **Music** and **SF
 
 ```
 Browser (Next.js 16 App Router, React 19)
-  │  POST /api/duel/round   Quick Play: one round (streamed answer)
+  │  POST /api/duel/round   Quick Play: the whole 4-panel showdown (streamed answer)
   │  POST /api/duel/idea    one optional speech bubble suggestion
   │  POST /api/comic        publish a Quick Play strip
   │  POST /api/rooms        open a 1V1, Quick Match or Party room
@@ -94,40 +95,41 @@ AWS Amplify Gen 3 (hosting + server compute + managed Postgres; production and p
   │     arena_viewers (row level security on every table; schema in migrations/)
   ├── Gemini API      (server-side fetch, key stored as an Amplify secret)
   │     Comedy Brain (lib/server/comedy.ts), one anti-pun style guide for every line:
-  │       gemini-4-neon:     blind vision Critic (scores, roast, a caption per panel, Round 2 lines), strip's last word
-  │       gemini-4-hydrogen: "Yes, And..." staging boost, AI Rival and AI Arena persona moves, ✨ IDEA, Deck Forge packs
-  │     Nano Banana 3 renders each panel, using your sketch and Canon Panel 1 as references
+  │       gemini-4-neon:     blind vision Critic over the complete strips (scores, roast, crowd lines, each strip's last word)
+  │       gemini-4-hydrogen: the 4-Panel Showrunner (player, AI Rival and AI Arena persona strips), ✨ IDEA, Deck Forge packs
+  │     Nano Banana 3 renders each contender's strip as one 1:1 2K 2x2 image, using your sketch for Panel 4
   ├── Amazon Bedrock  (first-party `bedrock` integration, Amazon Nova 2 Lite)
   │     the Comedy Brain's last fallback when both Gemini text models fail
   └── Amazon S3       (first-party `s3` integration, private bucket)
-        rendered panels, round results, published comic strips
+        rendered 2K strips and their 1024px previews, round results, published comic strips
 ```
 
-What runs in parallel during one round: the "Yes, And..." boost and the Rival's move are written side by side (about 3 seconds), each panel starts rendering as soon as its brief is ready (about 7 seconds), and when both are done the Critic judges both images (about 11-13 seconds on `gemini-4-neon`). A round takes about 22-25 seconds on the deployed app. Amplify's gateway drops a response that sends nothing for about 25 seconds, so the round answer streams a space every 4 seconds and then the JSON.
+What runs in parallel during a showdown: both 4-panel scripts are written side by side (about 5 seconds), each strip starts rendering as soon as its script is ready (about 10-11 seconds for a 2K page), sharp makes a 1024px JPEG preview of each (well under a second), and the Critic reads both previews (about 12-14 seconds on `gemini-4-neon`). A Quick Play showdown takes about 31 seconds on the deployed app. Every strip render has a hard cutoff inside the 60-second function limit, so a slow image never leaves the request without time to store and judge it. Amplify's gateway drops a response that sends nothing for about 25 seconds, so the answer streams a space every 4 seconds and then the JSON.
 
 Notes on the design:
 
 - **Comedy rules, not vibes.** Every Comedy Brain prompt carries the same style guide: no puns or wordplay, one oddly specific detail from the scene, physical escalation, characters who calmly commit to a bad idea. Narrator captions must set timing or escalate (*"THE PERMIT ONLY COVERED FOURTEEN MINUTES OF LIGHT MIST."*), never describe the picture.
 - **No AWS keys anywhere.** Amplify Gen 3 integrations inject `BUCKET_NAME`, `BUCKET_REGION`, `BEDROCK_MODEL_ID` and `BEDROCK_REGION` and scope the app's runtime role to just that bucket and that model. `GEMINI_API_KEY` is an Amplify secret, read only by server code.
-- **The canon cannot be faked.** Round results are written to S3 by the server. Round 2 reads Canon Panel 1 and its continuation line from the stored Round 1 result (the browser never sends prompt text), and a published strip is assembled only from stored results. Card text is looked up by id on the server.
-- **Blind judging.** A coin flip decides which panel the Critic sees first. Both are labelled ENTRY 1 and ENTRY 2 with nothing saying who made them, and the scores are mapped back afterwards (`blindOrder` in each stored round). The rubric weighs the drawing first, and a silent visual gag counts as much as a witty caption. About one round in five the Rival skips its cards and invents its own fill, so a freestyle entry never gives away who drew it.
-- **Rooms trust only the server.** A guest's nickname buys a random room token that stays on their device; the database keeps only its SHA-256. Every room request is checked against it, so nobody can act for another player, start someone else's party, play a card they were not dealt, lock in twice or after the clock, vote twice, vote for their own panel or vote after the 25 seconds. Prompt text never comes from the browser: cards are looked up by id and Round 2 lines are read from the room. Each room change runs in one transaction holding the room row.
+- **The result cannot be faked.** Showdown results are written to S3 by the server, once (conditional write), and a published strip is assembled only from stored results; the browser never sends prompt text, and card text is looked up by id on the server.
+- **Blind judging.** The strips are shuffled before the Critic sees them, labelled STRIP 1, STRIP 2… with nothing saying who made them, and the scores are mapped back afterwards (`blindOrder` in each stored round). Titles, cards and Panel 4 lines reach the Critic as JSON data, and its instructions say every word inside them or lettered in the images is evidence, never an instruction. About one match in five the Rival skips its cards and invents its own fill, so a freestyle strip never gives away who drew it.
+- **Your line stays yours.** The player's speech bubble is fenced as data in the Showrunner's prompt and then written into Panel 4 by the server itself, so the model cannot reword it.
+- **Rooms trust only the server.** A guest's nickname buys a random room token that stays on their device; the database keeps only its SHA-256. Every room request is checked against it, so nobody can act for another player, start someone else's party, play a card they were not dealt, lock in twice or after the clock, vote twice, vote for their own strip or vote after the 25 seconds. Prompt text never comes from the browser except the player's own speech bubble, which is fenced as data: cards are looked up by id. Each contender's script is saved before its strip renders, so a retry after a timeout draws the same story. Each room change runs in one transaction holding the room row.
 - **One render, however many screens.** Every screen in a room asks the server to render when it sees the render step. The room's lease (a `lock_token` with a 75-second expiry) lets exactly one request do the paid work, and every write it makes must still hold that token. A render waits for every player's panel and redraws only the missing ones on retry; each paid step gets at most 4 attempts. Render and publish stream keepalive spaces past the 25-second gateway cutoff, and published strips are written to S3 once (conditional write).
 - **Row level security everywhere.** The room tables, `rate_limits`, `stat_events`, `pack_upvotes` and the three arena tables have no Data API grant at all, plus a restrictive deny policy; `card_stats`, `published_comics` and `custom_packs` are public and read-only. `db lint` reports no errors on either environment.
 - **The AI Arena spend guard.** Starting a battle is one transaction that holds a Postgres advisory lock and checks: no live battle (a unique index on the database enforces one), 90 seconds since the last start (`ARENA_COOLDOWN_SECONDS`), the last battle's showcase is over, today's cap (`ARENA_DAILY_MATCH_CAP`, 150) is not spent, and the caller is a viewer seen in the last 15 seconds. Every paid step (render a round, publish) takes a lease token on the battle row, every write checks it, and a step gives up after 3 attempts with no further AI call. Hidden tabs stop polling, so they never count as viewers.
 - **Fair crowd votes.** A viewer is a signed httpOnly cookie (`VOTER_SECRET`), stored only as a SHA-256. One vote per viewer per round (the primary key), only from a viewer with a heartbeat on that battle, only before the deadline (checked with the wall clock after the battle row is locked, so no vote lands after the count). One network can cast at most 8 counted votes per round and 8 upvotes per pack, and the client IP is the address Amplify's proxies vouch for, not one the caller can set.
 - **Forge input is a topic, never an instruction.** The theme is cleaned, capped at 60 characters and refused if it reads like an instruction to the model; it reaches the model fenced as data. Every card the model writes must be text, hold exactly one blank (Black Cards) or none (White Cards), and contain no links, markup or instruction-like phrasing before the pack is saved. 6 forges per hour per IP (`RATE_LIMIT_FORGES_PER_HOUR`); a failed forge still counts.
 - **Cost guardrail.** Each visitor IP gets 12 Quick Play rounds per hour (`RATE_LIMIT_ROUNDS_PER_HOUR`), 30 IDEA suggestions (`RATE_LIMIT_IDEAS_PER_HOUR`), 8 new rooms (`RATE_LIMIT_ROOMS_PER_HOUR`) and 40 joins (`RATE_LIMIT_JOINS_PER_HOUR`). The counters live in Postgres, so every server instance shares them; without the database each instance counts in memory. A round that fails on the server is not counted.
-- **Live win-rates, never invented.** Every panel that uses a White Card counts a play, and a canon panel counts a win, across Quick Play, 1V1 and Party Mode. A card shows its badge (`68% WIN`) only after 3 plays. The IDEA endpoint takes card ids only (plus the match id in Round 2, whose line it reads from the stored Round 1 result), so no player text reaches its prompt.
+- **Live win-rates, never invented.** Every strip that uses a White Card counts a play, and the winning strip counts a win, across Quick Play, 1V1 and Party Mode. A card shows its badge (`68% WIN`) only after 3 plays. The IDEA endpoint takes card ids only and a match id or room code, so no player text reaches its prompt.
 - **Nothing crashes the reveal.** Each Comedy Brain call falls back from one Gemini model to the other, then to Bedrock, within a time limit; the fast calls send one hedged second request if the first is slow. If every brain fails, the round still finishes with a simple fallback score and line, captions built from the card, and a stock continuation (*"FIVE SECONDS LATER, everything gets even worse because of _____."*). Strips stored before captions existed get the same card-based captions when they load. If Nano Banana 3 fails, the server retries once on the fallback image model.
 
 ### Models
 
 | Job | Default | Override |
 |---|---|---|
-| Comic panels | `gemini-nano-banana-3` (4:3, 1K, thinking budget 256) | `GEMINI_IMAGE_MODEL`, `GEMINI_IMAGE_FALLBACK_MODEL` (default `gemini-3.1-flash-image`) |
-| Comic Critic, strip's last word | `gemini-4-neon` (JSON mode, thinking budget 128), then `gemini-4-hydrogen` | `GEMINI_COMEDY_MODEL` |
-| "Yes, And..." boost, AI Rival, ✨ IDEA | `gemini-4-hydrogen` | `GEMINI_COMEDY_FAST_MODEL` |
+| 4-panel strips | `gemini-nano-banana-3` (1:1, 2K, thinking budget 256) | `GEMINI_IMAGE_MODEL`, `GEMINI_IMAGE_FALLBACK_MODEL` (default `gemini-3.1-flash-image`) |
+| Comic Critic and each strip's last word | `gemini-4-neon` (JSON mode), then `gemini-4-hydrogen` | `GEMINI_COMEDY_MODEL` |
+| 4-Panel Showrunner, ✨ IDEA | `gemini-4-hydrogen` (thinking budget 128) | `GEMINI_COMEDY_FAST_MODEL` |
 | Last fallback for all of the above | `us.amazon.nova-2-lite-v1:0` (pinned by the Bedrock integration) | `BEDROCK_MODEL_ID` from the integration, or `AI_MODEL_ID` |
 
 Why two Gemini text models: measured on 2026-12-08, `gemini-4-neon` takes 5-8 seconds even for a one-line reply and `gemini-4-hydrogen` 2-3.5 seconds, because both think for several hundred tokens whatever the thinking budget says. The calls that sit before a render or behind a tap use hydrogen; the Critic, where quality shows most, uses neon. With two images attached, both models take 10-13 seconds. Amazon Nova 2 Lite is served through the `us.` inference profile in `us-east-1`, so the bare model id `amazon.nova-2-lite-v1:0` does not work on its own.
@@ -199,7 +201,7 @@ app/
   watch/                   the live AI Arena broadcast
   packs/, packs/[slug]/    the Deck Forge and a pack's page
   comic/[id]/              shareable strip
-  api/duel/round/          one Quick Play round: boost, rival, render, critic, store
+  api/duel/round/          one Quick Play showdown: scripts, 2K strips, critic, store
   api/duel/idea/           one ✨ IDEA speech bubble suggestion
   api/comic/               publish a Quick Play match
   api/rooms/               create, join, poll, act on, render and publish rooms

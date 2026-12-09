@@ -435,3 +435,73 @@ $ aws amplifygen3 db lint --env production          -> 0 errors; only the intend
 RLS on 13 of 13 public tables; anon probe identical to preview
 GET /, /watch, /packs, /packs/cloud-conference-chaos, /gallery, /1v1, /party, /play, /api/packs, /api/arena/state -> 200
 ```
+
+### 13. Slice 2.6: Full 4-Panel Comic Strip Showdowns (2026-12-09)
+
+Every mode now plays one round that ends in a complete 4-panel strip per contender: the 4-Panel Showrunner (`gemini-4-hydrogen`) writes the script, Nano Banana 3 draws it as one 1:1 2K 2x2 image, sharp makes a 1024px preview, and the blind Cat Critic (`gemini-4-neon`) judges the whole strips. The agent followed the `aws-amplify` skill again: the schema change is a new file from `local migration create` (no applied file edited), dry-run inside a rolled-back transaction on preview, purely additive (every new column nullable or defaulted, no grant or policy change), `preview` deployed and checked before `production` (approved by Alex for this pass).
+
+```text
+$ aws amplifygen3 local migration create --description "four panel strips"
+{"ok": true, "data": {"filename": "20261209170322_four_panel_strips.sql"}}
+$ aws amplifygen3 db query "begin; <migration> select column_name, table_name ...; rollback;" --env preview
+  ALTER TABLE x7; format on arena_matches, published_comics, rooms; panels_meta, strip_title, strip_url; strip_meta; ROLLBACK
+```
+
+| Migration | What it adds |
+|---|---|
+| `20261209170322_four_panel_strips` | `published_comics.format` (default `strip2`), `strip_url`, `strip_title`, `panels_meta`; `rooms.format` (default `strip2`); `room_submissions.strip_meta`; `arena_matches.format` (default `strip2`) |
+
+Existing rows read as `strip2` and keep their old path: preview's 20 published strips and production's existing strip all report `format = strip2` after the migration.
+
+**Preview** (first deployment `mdvdsd4ece`, final `app3phddt7`):
+
+```text
+$ aws amplifygen3 migration list --env preview      -> 6 applied, 0 pending
+$ aws amplifygen3 db lint --env preview             -> 0 errors; only the 10 intended no_api_grant warnings
+RLS on 13 of 13 public tables
+Anon probe of the Data API (publishable key only):
+  GET rooms, room_players, room_submissions, room_votes, arena_matches, arena_votes, arena_viewers,
+      pack_upvotes, rate_limits, stat_events                              -> 401 42501
+  POST rooms, PATCH room_submissions, PATCH arena_matches                  -> 401 42501
+  GET published_comics (format, strip_title visible), card_stats, custom_packs -> 200
+  POST / PATCH / DELETE published_comics                                   -> 401 42501
+```
+
+**Live tests on preview:**
+
+```text
+Quick Play, real browser at 1280x800: mouse-drawn sketch (stick figure pointing at a big round creature),
+  White Card "A 12-foot Halloween skeleton in July", bubble "I BROUGHT MY OWN WITNESS"
+  -> Panel 4 letters "I BROUGHT MY OWN WITNESS" word for word, skeleton and sketch staging in Panel 4;
+     Showtime ready 46.6s after LOCK IN (including the reveal animation); /comic/c2f449bd-... 200;
+     PLAY THE STRIP zoomed 1 -> 2 -> 3 -> 4, then back to scale(1)
+Quick Play API on the final build: 30.8s, models: scripts gemini-4-hydrogen, strips gemini-nano-banana-3,
+  Critic gemini-4-neon (12.3s), degraded []; publish 200 twice (write-once), legacy republish 200
+  round 2 -> 409 "Matches are one 4-panel round now"; arena-... match id -> 400
+1V1 Quick Match: AI Rival after 5s, card not in hand 400, double LOCK IN 409, render + Critic 33.7s,
+  both panels format strip4, player Panel 4 "THE RECEIPT IS IN MY BOOT", publish 0.5s -> /comic/room-mvhv-6ka8hv7j
+Party Mode (2 phones + 1 bot, SATURDAY CARTOON): player START 403, render + Critic 32.0s, STRIP A/B/C on the TV,
+  self-vote 403, phone lightbox VOTE STRIP A -> "VOTED STRIP A", crowd winner + crowd line, champion podium,
+  publish 0.4s -> /comic/room-ntbv-3fq7zjnm
+AI Arena at 390x844: a stale 2-panel match was retired with no AI call, a 4-panel battle reached the vote in 41.6s,
+  lightbox zoom, VOTE RIGHT, 45s vote, published /comic/arena-77315ebb8dc940ad, 12s winner reveal
+Previews served as image/jpeg (~160-210 KB, sharp loads on Amplify); 2K strips ~2.6-2.9 MB
+Legacy strips: /comic/f457309a-381e-457a-ad33-1f78755d8753 200 (old 2-panel page); /gallery shows both kinds
+Mobile Step 1 and Step 2 at 390x844: scrollHeight = innerHeight (zero scroll kept)
+```
+
+**Independent Codex review** (`review-agent`, GPT): first pass 9 findings. Fixed 7: strip renders now share a hard cutoff inside the 60-second limit; the Critic's rules moved to its system message with titles, cards and Panel 4 lines passed as JSON data and a reply missing any score rejected; Quick Play publishes write-once and retries the gallery row; a round is refunded only when no image render started; the lightbox traps Tab and restores focus; opening it stops the Guided View. Left 2 by design: the first-ever Arena match on an empty table needing only the signed cookie (cannot happen on either environment, unchanged from before), and an old client mid-match during the deploy getting a 409 "start a new match". Second pass on the fixes: 5 findings (render timeout could pass the cutoff, republishing a pre-caption strip failed the NOT NULL caption columns, legacy first publish not write-once, cut-strip lightbox during playback, Safari focus return); all fixed. Two reviews is the cap for this deliverable.
+
+**Production:**
+
+```text
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID kpfwdtnhae created in Environment production!
+  ✓ Migrations applied in 9.3s (1 applied, 5 skipped)
+  ✓ Deployment succeeded! (46s)
+$ aws amplifygen3 migration list --env production   -> 6 applied, 0 pending
+$ aws amplifygen3 db lint --env production          -> 0 errors; only the 10 intended no_api_grant warnings
+RLS on 13 of 13 public tables; anon probe identical to preview
+GET /, /play, /1v1, /party, /watch, /gallery, /packs, /comic/prod-81b01799-919c-4631-8, /api/arena/state -> 200
+Quick Play API: 30.9s, Critic gemini-4-neon, degraded [], Panel 4 verbatim, preview JPEG 200, publish 200
+```

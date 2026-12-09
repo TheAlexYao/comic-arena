@@ -78,7 +78,11 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
 
   useEffect(() => {
     music.use("title");
-    return () => job.current?.cancel();
+    const playback = run;
+    return () => {
+      playback.current++; // end any running playback before its typing job resolves
+      job.current?.cancel();
+    };
   }, []);
 
   const flash = (k: string) => {
@@ -161,7 +165,8 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
         g.textAlign = "left";
         g.textBaseline = "middle";
         const lh = cap.size * 1.2;
-        const shown = cap.lines.length > 2 ? [cap.lines[0], fitWidth(g, cap.lines.slice(1).join(" "), W - PAD * 2)] : cap.lines;
+        // Every line is width-checked too, so one unbreakable word can never spill out of the box.
+        const shown = (cap.lines.length > 2 ? [cap.lines[0], cap.lines.slice(1).join(" ")] : cap.lines).map((l) => fitWidth(g, l, W - PAD * 2));
         shown.forEach((l, k) => g.fillText(l, x + PAD, G + CAP / 2 + (k - (shown.length - 1) / 2) * lh + 2));
         // Trim the thin white margin the image model tends to leave, as the page does on screen.
         const mx = img.width * 0.05, my = img.height * 0.05;

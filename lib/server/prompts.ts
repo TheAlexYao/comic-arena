@@ -3,7 +3,7 @@ import { fillBlank } from "@/lib/deck";
 
 // Prompts for Nano Banana 3. One shared art direction keeps every panel in the same comic world.
 const STYLE =
-  "Art direction: one single comic book panel, 4:3, bold modern American comic style, thick confident ink outlines, flat saturated colors with halftone shading, expressive cartoon characters, clear staging that reads at a glance. PG-13 and absurd. No real people, no real brands or logos, no panel borders around the image, no captions, no signatures, no extra text anywhere except the one speech bubble.";
+  "Art direction: one single comic book panel, 4:3, bold modern American comic style, thick confident ink outlines, flat saturated colors with halftone shading, expressive cartoon characters, clear staging that reads at a glance. PG-13 and absurd. Every character is an original design, never a recognizable copyrighted character (no famous superheroes, mascots or cartoon stars). No real people, no real brands or logos, no panel borders around the image, no captions, no signatures, no extra text anywhere except the one speech bubble.";
 
 const bubbleRule = (bubble: string) =>
   bubble

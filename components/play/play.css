@@ -42,6 +42,7 @@
 .play .art img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; object-fit: cover; display: block; }
 /* Round 2's narrator continuation card: the same warm yellow as the caption boxes on every panel */
 .play .twistcard { padding: 16px 18px 18px; background: #ffe36a; color: var(--taste-ink); border: 4px solid var(--taste-ink); border-radius: 6px; box-shadow: 6px 6px 0 var(--taste-pink); transform: rotate(1deg); --blank-line: var(--taste-ink); }
+.play .twistcard .k .x { color: var(--taste-pink); }
 .play .twistcard .k { display: block; font: 700 11px/14px var(--taste-mono); letter-spacing: .14em; color: var(--taste-ink); opacity: .78; }
 .play .twistcard .blank.empty { background: rgba(26,14,44,.08); }
 .play .twistcard .blank.filled { background: var(--taste-white); }
@@ -174,6 +175,7 @@
 /* the front face sits in the flow (the back face covers it), so its caption bar adds height above a 4:3 picture */
 .play .face.front { position: relative; inset: auto; display: flex; flex-direction: column; --narr-size: 13px; }
 .play .front .pic { position: relative; aspect-ratio: 4 / 3; overflow: hidden; }
+.play .front .narr { padding-right: 52px; } /* clear of the score badge on the panel's top-right corner */
 .play .front img { position: absolute; left: -5.5%; top: -5.5%; width: 111%; height: 111%; object-fit: cover; display: block; }
 .play .back { background: var(--taste-paper); display: grid; grid-template-rows: 30px 1fr 36px; }
 .play .ph { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 0 10px; border-bottom: 3px solid var(--taste-ink); font: 700 10px/1 var(--taste-mono); letter-spacing: .12em; }
@@ -368,6 +370,10 @@
   .play .pad-work { --pw: min(100%, max(200px, calc((100dvh - 180px) * 4 / 3))); }
 }
 @media (max-width: 600px) {
+  .play .after .gold { height: 56px; padding: 0 18px; font-size: 22px; }
+  .play .twistcard .k .x { display: none; }
+  .slam .tcard { padding-bottom: 34px; }
+  .slam .tcard .chip { top: auto; bottom: -24px; transform: rotate(-4deg); }
   .play .mascot { width: 68px; height: 68px; }
   .play .desk { padding: 12px 12px 22px; }
   .play .bar3 { grid-template-columns: 96px 1fr 40px; }

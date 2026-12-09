@@ -236,7 +236,7 @@ export default function Game() {
               </figure>
             )}
             <div className={round === 1 ? "bcard" : "twistcard"}>
-              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : "PANEL 2 · WHAT HAPPENS NEXT? · 1.5X"}</span>
+              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
               <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
             </div>
           </div>

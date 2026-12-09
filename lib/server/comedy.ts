@@ -14,7 +14,7 @@ import type { Scores, StripScript } from "@/lib/types";
 // corporate slop and about twice as fast as gemini-4-hydrogen), falls back to gemini-4-neon, then to the pinned
 // Amazon Bedrock model, then to a canned line.
 const PRIMARY = process.env.GEMINI_COMEDY_MODEL || "gemini-4-argon";
-const FALLBACK = process.env.GEMINI_COMEDY_FALLBACK_MODEL || "gemini-4-neon";
+const FALLBACK = process.env.GEMINI_COMEDY_FALLBACK_MODEL || process.env.GEMINI_COMEDY_FAST_MODEL || "gemini-4-neon"; // FAST: the older name, still honored
 const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const VOICE = `COMEDY LAWS (strict, for every line you write):
@@ -32,12 +32,15 @@ const CHAIN: Tier[] = ["primary", "fallback", "bedrock"];
 interface Plan {
   label: string;
   order: Tier[];
-  timeouts: Partial<Record<Tier, number>>;
+  timeouts: Partial<Record<Tier, number>>; // `primary` is the window for the primary call and its spare together
   deadlineMs: number; // the whole chain gives up after this, so a slow brain never stalls a round
   maxTokens: number;
-  hedgeMs?: number; // primary tier only: if the first Gemini call is still out after this, send a second and keep the first answer
+  hedgeMs?: number; // if the primary call is still out after this, a spare goes to the fallback model and the first answer wins
   thinking?: number; // Gemini thinking budget (default 128)
 }
+
+/** A short, safe reason for the logs: a JSON parse error can quote the model's reply, which may echo player text. */
+const reason = (e: unknown) => (e instanceof SyntaxError ? "reply was not valid JSON" : String((e as Error)?.message ?? e).slice(0, 160));
 
 async function gemini(model: string, system: string, parts: BrainPart[], signal: AbortSignal, maxTokens: number, thinking = 128): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
@@ -105,7 +108,7 @@ async function askGemini<T>(
             (value) => resolve({ value, model: m }),
             (e: unknown) => {
               live--;
-              if (!signal.aborted) console.warn(`[comedy] ${m} attempt failed:`, (e as Error).message);
+              if (!signal.aborted) console.warn(`[comedy] ${m} attempt failed:`, reason(e));
               if (spare && !signal.aborted && retryable(e)) return useSpare();
               if (live === 0) reject(e);
             },
@@ -141,7 +144,7 @@ async function think<T>(plan: Plan, system: string, parts: BrainPart[], parse: (
       const spare = tier === "primary" && plan.order.includes("fallback") ? FALLBACK : undefined;
       return await askGemini(model, system, parts, timeout, plan.maxTokens, parse, { spare, hedgeMs: plan.hedgeMs, thinking: plan.thinking, onSpare: () => (raced = true) });
     } catch (e) {
-      console.warn(`[comedy] ${plan.label} ${model} failed:`, (e as Error).message);
+      console.warn(`[comedy] ${plan.label} ${model} failed:`, reason(e));
     }
   }
   return null;
@@ -438,9 +441,10 @@ export async function judgeRoom(opts: { card: string; panelOne: string | null; r
 // ---------------------------------------------------------------------------------------------------------
 // 3c. The 4-Panel Showrunner: one complete 4-panel strip script per contender
 
-// gemini-4-argon writes a script in about 9-13 seconds, but under load a call can stall past 20s; a spare call on
-// gemini-4-neon at 9s rescues those without waiting for a timeout.
-const STRIP_PLAN: Plan = { label: "showrunner", order: CHAIN, timeouts: { primary: 23_000, fallback: 9_000, bedrock: 5_000 }, deadlineMs: 28_000, maxTokens: 900, hedgeMs: 9_000, thinking: 256 };
+// gemini-4-argon writes a script in about 8-12 seconds, but under load a call can stall past 20s; a spare call on
+// gemini-4-neon at 8s rescues those without waiting for a timeout. The 24s cap leaves a script, a 2K render (about
+// 13s) and one render retry (8s minimum) inside the 46-second render cutoff (renderDeadline).
+const STRIP_PLAN: Plan = { label: "showrunner", order: CHAIN, timeouts: { primary: 20_000, fallback: 8_000, bedrock: 4_000 }, deadlineMs: 24_000, maxTokens: 900, hedgeMs: 8_000, thinking: 256 };
 const DIALOGUE_WORDS = 7;
 export const STRIP_TITLE_MAX = 48;
 

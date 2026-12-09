@@ -40,7 +40,8 @@ interface Plan {
 }
 
 /** A short, safe reason for the logs: a JSON parse error can quote the model's reply, which may echo player text. */
-const reason = (e: unknown) => (e instanceof SyntaxError ? "reply was not valid JSON" : String((e as Error)?.message ?? e).slice(0, 160));
+const reason = (e: unknown) =>
+  e instanceof SyntaxError ? "reply was not valid JSON" : String((e as Error)?.message ?? e).replace(/(HTTP \d{3}):[\s\S]*$/, "$1").slice(0, 160);
 
 async function gemini(model: string, system: string, parts: BrainPart[], signal: AbortSignal, maxTokens: number, thinking = 128): Promise<string> {
   const key = process.env.GEMINI_API_KEY;
@@ -142,7 +143,9 @@ async function think<T>(plan: Plan, system: string, parts: BrainPart[], parse: (
       const timeout = Math.min(plan.timeouts[tier] ?? left, left);
       if (tier === "bedrock") return { value: parse(await bedrockText(system, parts, timeout, plan.maxTokens)), model };
       const spare = tier === "primary" && plan.order.includes("fallback") ? FALLBACK : undefined;
-      return await askGemini(model, system, parts, timeout, plan.maxTokens, parse, { spare, hedgeMs: plan.hedgeMs, thinking: plan.thinking, onSpare: () => (raced = true) });
+      // A short window (a late Critic call) moves the spare earlier, so the fallback model still gets half of it.
+      const hedgeMs = plan.hedgeMs && Math.min(plan.hedgeMs, Math.floor(timeout / 2));
+      return await askGemini(model, system, parts, timeout, plan.maxTokens, parse, { spare, hedgeMs, thinking: plan.thinking, onSpare: () => (raced = true) });
     } catch (e) {
       console.warn(`[comedy] ${plan.label} ${model} failed:`, reason(e));
     }
@@ -179,7 +182,7 @@ const scene = (card: string, panelOne: string | null) =>
 // ---------------------------------------------------------------------------------------------------------
 // 1. "Yes, And..." cartoonist director for the player's own panel
 
-const BOOST_PLAN: Plan = { label: "boost", order: CHAIN, timeouts: { primary: 7_000, fallback: 5_000, bedrock: 3_000 }, deadlineMs: 10_000, maxTokens: 300 };
+const BOOST_PLAN: Plan = { label: "boost", order: CHAIN, timeouts: { primary: 6_000, fallback: 3_000, bedrock: 3_000 }, deadlineMs: 12_000, maxTokens: 300 };
 const BOOST_MAX = 220;
 
 /**
@@ -219,7 +222,7 @@ export interface RivalMove {
   model: string | null; // null when every brain failed and the canned move was used
 }
 
-const RIVAL_PLAN: Plan = { label: "rival", order: CHAIN, timeouts: { primary: 8_000, fallback: 5_000, bedrock: 4_000 }, deadlineMs: 12_000, maxTokens: 400 };
+const RIVAL_PLAN: Plan = { label: "rival", order: CHAIN, timeouts: { primary: 7_000, fallback: 3_000, bedrock: 3_000 }, deadlineMs: 13_000, maxTokens: 400 };
 const FREESTYLE_ODDS = 0.2; // the player can freestyle too, so a freestyle entry must never tip off the blind Critic
 
 /**
@@ -442,9 +445,9 @@ export async function judgeRoom(opts: { card: string; panelOne: string | null; r
 // 3c. The 4-Panel Showrunner: one complete 4-panel strip script per contender
 
 // gemini-4-argon writes a script in about 8-12 seconds, but under load a call can stall past 20s; a spare call on
-// gemini-4-neon at 8s rescues those without waiting for a timeout. The 24s cap leaves a script, a 2K render (about
-// 13s) and one render retry (8s minimum) inside the 46-second render cutoff (renderDeadline).
-const STRIP_PLAN: Plan = { label: "showrunner", order: CHAIN, timeouts: { primary: 20_000, fallback: 8_000, bedrock: 4_000 }, deadlineMs: 24_000, maxTokens: 900, hedgeMs: 8_000, thinking: 256 };
+// gemini-4-neon at 7s rescues those without waiting for a timeout. The 22s cap leaves a script, a slow 2K render
+// (about 16s) and one render retry (8s minimum) inside the 46-second render cutoff (renderDeadline).
+const STRIP_PLAN: Plan = { label: "showrunner", order: CHAIN, timeouts: { primary: 19_000, fallback: 8_000, bedrock: 3_000 }, deadlineMs: 22_000, maxTokens: 900, hedgeMs: 7_000, thinking: 256 };
 const DIALOGUE_WORDS = 7;
 export const STRIP_TITLE_MAX = 48;
 
@@ -476,7 +479,7 @@ STRIP CRAFT (strict):
 - Four beats, in this order. panel1: WIDE ESTABLISHING SHOT, the setup (who, where, what they want). panel2: MEDIUM SHOT, the complication (the card's problem arrives). panel3: TIGHT CLOSE-UP, the reaction beat right before the drop (a stare, a twitch, a sweat drop). panel4: WIDE PAYOFF, where the joke lands.
 - SILENT BEAT RULE: at least one of panels 1 to 3 should be silent (dialogue "") or only 1 to 3 words, so the timing breathes. Silence in panel 3 is usually strongest.
 - characters: 2 or 3 locked character anchors. Each is one specific, drawable description: body or species, clothes with their colors, one accessory and one prop. Example: "a short grey pigeon in a tiny orange safety vest and round wire glasses, dragging a brown suitcase twice its size". Every action names them the same way; nobody changes outfit between panels.
-- dialogue: at most ${DIALOGUE_WORDS} words per speech bubble (count them: a longer line is cut off mid-sentence), ALL CAPS, words a real person would blurt out loud. One speaker per panel.
+- dialogue: 3 to 6 words is the sweet spot and ${DIALOGUE_WORDS} words is the hard maximum per speech bubble (count them: a longer line is cut off mid-sentence), ALL CAPS, words a real person would blurt out loud. One speaker per panel.
 - title: a punchy comic strip title, at most ${STRIP_TITLE_MAX} characters, ALL CAPS, no puns. It must not give away the Panel 4 twist.
 - shot: the camera for the panel. action: one or two sentences, at most 220 characters, of exactly what is drawn, naming the locked characters. Never put words to be lettered inside action.
 - No narrator, no caption and no title card: the reader meets the strip cold at Panel 1.`;
@@ -487,10 +490,21 @@ const archetypeLine = (a: (typeof ARCHETYPES)[number]) => `COMEDY ARCHETYPE FOR 
 
 const SHOTS = ["wide establishing shot", "medium shot", "tight close-up", "wide slapstick payoff shot"];
 
-/** A speech bubble cut to at most 7 words, in capitals, with no wrapping quotes. */
+// Words a cut-off line must not end on ("INSTEAD OF A" reads as a mistake; "INSTEAD" at least reads as a stop).
+const DANGLING = new Set(["A", "AN", "THE", "OF", "TO", "AND", "OR", "BUT", "WITH", "FOR", "MY", "YOUR", "HIS", "HER", "OUR", "THEIR", "IN", "ON", "AT", "IS", "ARE", "THAT", "THIS"]);
+
+/**
+ * A speech bubble of at most 7 words, in capitals, with no wrapping quotes. A longer line is cut at its last
+ * sentence break inside the limit, or else at 7 words with any dangling little word dropped from the end.
+ */
 export function sevenWords(s: unknown): string {
   const words = String(s ?? "").replace(/^["“'‘]+|["”'’]+$/g, "").replace(/\s+/g, " ").trim().toUpperCase().split(" ").filter(Boolean);
-  return words.slice(0, DIALOGUE_WORDS).join(" ").replace(/[,;:—–-]+$/, "");
+  if (words.length <= DIALOGUE_WORDS) return words.join(" ").replace(/[,;:—–-]+$/, "");
+  const kept = words.slice(0, DIALOGUE_WORDS);
+  const stop = kept.findLastIndex((w) => /[.!?]$/.test(w));
+  if (stop >= 1) return kept.slice(0, stop + 1).join(" ");
+  while (kept.length > 3 && DANGLING.has(kept[kept.length - 1].replace(/[^A-Z']/g, ""))) kept.pop();
+  return kept.join(" ").replace(/[,;:—–-]+$/, "");
 }
 
 /** Validate and tidy a Showrunner reply. `bubble`, when given, is the player's own line and always becomes panel 4's dialogue. */

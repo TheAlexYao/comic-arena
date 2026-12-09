@@ -8,7 +8,7 @@ import { renderPanel, type ImageRef } from "@/lib/server/gemini";
 import { panelPrompt, panelStory } from "@/lib/server/prompts";
 import { cardText, fillOf, holdsLease, loadRoom, PRESS_ATTEMPTS, releaseLease, revealRound, roundCard, takeLease, type PlayerRow, type Snapshot, type SubRow } from "@/lib/server/rooms";
 import { recordCards } from "@/lib/server/stats";
-import { getObject, putMedia, readMediaUrl, SKETCH_KEY } from "@/lib/server/storage";
+import { getJson, getObject, putMedia, readMediaUrl, SKETCH_KEY } from "@/lib/server/storage";
 import { VOTE_SECONDS } from "@/lib/rooms";
 import type { ComicRecord, PanelResult } from "@/lib/types";
 
@@ -156,6 +156,12 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
   }
 }
 
+/** Point the room at its stored strip, only while this request still holds the lease. */
+async function finishPublish(code: string, token: string, comic: ComicRecord): Promise<"done" | "busy"> {
+  const moved = await sql("update public.rooms set comic_id = $2, status = 'done', lock_until = null, lock_token = null, updated_at = now() where code = $1 and status = 'publishing' and lock_token = $3 returning code", [code, comic.id, token]);
+  return moved.length ? "done" : "busy";
+}
+
 /** Publish the room's final strip. "busy" when another request holds the lease or the room is not publishing. */
 export async function publishRoom(code: string): Promise<"done" | "busy"> {
   const leased = await takeLease(code, ["publishing"]);
@@ -164,6 +170,9 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
   try {
     const snap = (await loadRoom(code))!;
     const { room, players } = snap;
+    // A previous attempt already stored the strip: finish with that one instead of asking the Critic again.
+    const stored = await getJson<ComicRecord>(`comics/${room.match_id}.json`);
+    if (stored) return finishPublish(code, token, await saveComic(stored, true));
     const nameOf = (id: string) => players.find((p) => p.id === id);
     const toPanel = (s: SubRow): PanelResult => {
       const p = nameOf(s.player_id);
@@ -204,10 +213,8 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
       podium,
     };
     if (!(await holdsLease(code, token))) return "busy"; // the lease moved on while the Critic wrote
-    await saveComic(comic, true);
-    await sql("update public.rooms set comic_id = $2, status = 'done', lock_until = null, lock_token = null, updated_at = now() where code = $1 and status = 'publishing' and lock_token = $3", [code, comic.id, token]);
-    console.info(`[room] ${code} published ${comic.id} lastWord=${sign.model ?? "canned"}`);
-    return "done";
+    console.info(`[room] ${code} publishing ${comic.id} lastWord=${sign.model ?? "canned"}`);
+    return finishPublish(code, token, await saveComic(comic, true));
   } catch (e) {
     await releaseLease(code, token).catch(() => {});
     throw e;

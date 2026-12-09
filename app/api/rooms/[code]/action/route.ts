@@ -57,11 +57,11 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/ac
     if (snap.subs.some((x) => x.round === round && x.player_id === player.id)) return fail("You already locked in this round.", 409);
     if (body?.whiteCardId && !player.hand_ids.includes(body.whiteCardId as string)) return fail("That card is not in your hand.");
 
-    // One fixed key per player per round (both parts of it come from the player's id), so a retried LOCK IN
-    // overwrites its own sketch instead of piling up new objects.
+    // A fresh key per attempt, so two racing LOCK INs can never overwrite the sketch of the one that is accepted.
+    // The checks above stop repeated uploads once a panel is locked in.
     let sketchKey: string | null = null;
     if (sketch) {
-      sketchKey = `sketches/${room.match_id}/r${round}-${player.id.slice(0, 8)}-${player.id.slice(-8)}.${sketch.ext}`;
+      sketchKey = `sketches/${room.match_id}/r${round}-${player.id.slice(0, 8)}-${crypto.randomUUID().slice(0, 8)}.${sketch.ext}`;
       await putObject(sketchKey, sketch.body, sketch.type);
     }
     await act(code, token, { type: "submit", round, whiteCardId: (body?.whiteCardId as string | null) ?? null, bubble, sketchKey });

@@ -50,6 +50,24 @@ export async function putJson(key: string, value: unknown): Promise<void> {
   await putObject(key, Buffer.from(JSON.stringify(value)), "application/json");
 }
 
+/** Write a JSON record only if nothing is stored under `key` yet (S3 conditional write). False when one already was. */
+export async function putJsonOnce(key: string, value: unknown): Promise<boolean> {
+  const body = Buffer.from(JSON.stringify(value));
+  if (!Bucket) {
+    if (memory.has(key)) return false;
+    memory.set(key, { body, type: "application/json" });
+    return true;
+  }
+  try {
+    await s3().send(new PutObjectCommand({ Bucket, Key: key, Body: body, ContentType: "application/json", IfNoneMatch: "*" }));
+    return true;
+  } catch (e) {
+    const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
+    if (status === 412 || status === 409 || (e as { name?: string }).name === "PreconditionFailed") return false;
+    throw e;
+  }
+}
+
 export async function getJson<T>(key: string): Promise<T | null> {
   const obj = await getObject(key);
   return obj ? (JSON.parse(obj.body.toString("utf8")) as T) : null;

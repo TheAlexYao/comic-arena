@@ -3,7 +3,7 @@ import { panelCaption } from "@/lib/narrator";
 import { stripClosing } from "@/lib/server/comedy";
 import { hasDb, sql } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
-import { getJson, putJson, readMediaUrl } from "@/lib/server/storage";
+import { getJson, putJson, putJsonOnce, readMediaUrl } from "@/lib/server/storage";
 import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult } from "@/lib/types";
 
 export const COMIC_ID = /^[a-z0-9-]{8,40}$/;
@@ -22,12 +22,19 @@ export async function lastWordFor(blackCard: string, twistCard: string, canon: P
 }
 
 /**
- * Save a finished strip: the full record in S3 (read by /comic/<id>) and one row in the public gallery. With
- * `strict` (room strips) a failed gallery row fails the save, so the room's publish step retries it.
+ * Save a finished strip: the full record in S3 (read by /comic/<id>) and one row in the public gallery. Room strips
+ * (`strict`) are write-once: if a record is already stored, that one wins and goes to the gallery, so a slow or
+ * repeated publish can never replace it; and a failed gallery row fails the save, so the publish step retries it.
+ * Returns the record that is stored.
  */
-export async function saveComic(comic: ComicRecord, strict = false): Promise<void> {
-  await putJson(`comics/${comic.id}.json`, comic);
-  if (!hasDb()) return;
+export async function saveComic(input: ComicRecord, strict = false): Promise<ComicRecord> {
+  let comic = input;
+  if (strict) {
+    if (!(await putJsonOnce(`comics/${input.id}.json`, input))) comic = (await getJson<ComicRecord>(`comics/${input.id}.json`)) ?? input;
+  } else {
+    await putJson(`comics/${comic.id}.json`, comic);
+  }
+  if (!hasDb()) return comic;
   try {
     await sql(
       `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast)
@@ -48,6 +55,7 @@ export async function saveComic(comic: ComicRecord, strict = false): Promise<voi
     if (strict) throw e;
     console.warn(`[comic] ${comic.id} saved, but the gallery row failed: ${(e as Error).message}`);
   }
+  return comic;
 }
 
 /** Build the shareable 2-panel strip from the two stored Quick Play round results and publish it. */

@@ -1,6 +1,6 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { hasDb, sql } from "@/lib/server/db";
+import { hasDb, sql, type Db } from "@/lib/server/db";
 
 // Per-IP hourly budgets for live AI calls and new rooms, so public judging traffic cannot run up the image or
 // text bill. With the managed Postgres backend the counters live in public.rate_limits and are shared by every
@@ -75,11 +75,16 @@ function limiter(name: string, limit: number, windowSec = WINDOW_SEC) {
       }
       return takeMemory(key, limit);
     },
-    /** Give a call back when it failed on our side, so a server error does not cost the player. */
+    /** Give a call back when it failed on our side, so a server error does not cost the player. Never throws. */
     async refund(ip: string): Promise<void> {
       const key = keyOf(ip);
       memory.get(key)?.pop();
-      if (hasDb()) await sql("update public.rate_limits set hits = greatest(hits - 1, 0) where bucket_key = $1", [key]).catch(() => {});
+      if (!hasDb()) return;
+      try {
+        await sql("update public.rate_limits set hits = greatest(hits - 1, 0) where bucket_key = $1", [key]);
+      } catch (e) {
+        console.warn(`[rate-limit] refund for ${name} failed: ${(e as Error).message}`);
+      }
     },
   };
 }
@@ -124,6 +129,9 @@ export const refundPackBallot = (ip: string, slug: string) => packBallots.refund
 
 /** The friendly answer when today's comic press budget is spent. */
 export const DAILY_CAP_MESSAGE = "The comic press hit today's daily limit. Browse the Gallery or come back tomorrow!";
+/** The answer when the shared budget cannot be checked (Postgres is unreachable): no paid AI call is made. */
+export const PRESS_BUSY_MESSAGE = "The comic press is busy right now. Try again in a moment.";
+const BUSY_RETRY_SEC = 15;
 
 const capOf = (env: string | undefined, fallback: number) => {
   const n = Math.floor(Number(env));
@@ -144,60 +152,103 @@ const secondsToUtcMidnight = () => {
 };
 const dailyMemory = new Map<string, number>();
 
-async function takeDaily(bucket: DailyBucket): Promise<Budget> {
+/**
+ * One daily take. `key` is the exact UTC-day bucket that was charged, so a refund always gives back to that day even
+ * if it runs after UTC midnight. `unavailable` means Postgres could not be reached: nothing was charged and the
+ * caller must not make the paid call (answer 503), because falling back to per-instance memory would reopen the
+ * whole day's budget on every server instance.
+ */
+export interface DailyBudget extends Budget {
+  key: string;
+  unavailable: boolean;
+}
+
+const DAILY_TAKE_SQL = `insert into public.rate_limits as r (bucket_key, window_start, hits) values ($1, now(), 1)
+  on conflict (bucket_key) do update set hits = r.hits + 1 where r.hits < $2
+  returning hits`;
+
+function dailyOutcome(bucket: DailyBucket, key: string, rows: { hits: number }[]): DailyBudget {
+  const cap = DAILY_CAPS[bucket];
+  if (!rows.length) {
+    console.warn(`[daily-cap] ${key} spent (cap ${cap})`);
+    return { ok: false, remaining: 0, retryAfterSec: secondsToUtcMidnight(), key, unavailable: false };
+  }
+  return { ok: true, remaining: cap - rows[0].hits, retryAfterSec: 0, key, unavailable: false };
+}
+
+async function takeDaily(bucket: DailyBucket): Promise<DailyBudget> {
   const key = dayKey(bucket);
   const cap = DAILY_CAPS[bucket];
-  const spent: Budget = { ok: false, remaining: 0, retryAfterSec: secondsToUtcMidnight() };
   if (hasDb()) {
     try {
-      const rows = await sql<{ hits: number }>(
-        `insert into public.rate_limits as r (bucket_key, window_start, hits) values ($1, now(), 1)
-         on conflict (bucket_key) do update set hits = r.hits + 1 where r.hits < $2
-         returning hits`,
-        [key, cap],
-      );
-      if (!rows.length) {
-        console.warn(`[daily-cap] ${key} spent (cap ${cap})`);
-        return spent;
-      }
-      return { ok: true, remaining: cap - rows[0].hits, retryAfterSec: 0 };
+      return dailyOutcome(bucket, key, await sql<{ hits: number }>(DAILY_TAKE_SQL, [key, cap]));
     } catch (e) {
-      console.warn(`[daily-cap] database unavailable, using memory: ${(e as Error).message}`);
+      console.warn(`[daily-cap] database unavailable, failing closed: ${(e as Error).message}`);
+      return { ok: false, remaining: 0, retryAfterSec: BUSY_RETRY_SEC, key, unavailable: true };
     }
   }
+  // No Postgres at all (a fresh local clone): one in-memory counter per instance is the only option.
   const used = dailyMemory.get(key) ?? 0;
-  if (used >= cap) return spent;
+  if (used >= cap) return { ok: false, remaining: 0, retryAfterSec: secondsToUtcMidnight(), key, unavailable: false };
   dailyMemory.set(key, used + 1);
   if (dailyMemory.size > 50) for (const k of dailyMemory.keys()) if (!k.endsWith(key.slice(-10))) dailyMemory.delete(k);
-  return { ok: true, remaining: cap - used - 1, retryAfterSec: 0 };
+  return { ok: true, remaining: cap - used - 1, retryAfterSec: 0, key, unavailable: false };
 }
 
-async function refundDaily(bucket: DailyBucket): Promise<void> {
-  const key = dayKey(bucket);
-  const used = dailyMemory.get(key);
-  if (used) dailyMemory.set(key, used - 1);
-  if (hasDb()) await sql("update public.rate_limits set hits = greatest(hits - 1, 0) where bucket_key = $1", [key]).catch(() => {});
+/**
+ * Give one take back to the exact day bucket it was charged to. Never throws: a refund that fails is logged and the
+ * caller's own answer (the error or 429 it is about to send) goes out unchanged.
+ */
+export async function refundDaily(taken: Pick<DailyBudget, "key">): Promise<void> {
+  try {
+    if (hasDb()) {
+      await sql("update public.rate_limits set hits = greatest(hits - 1, 0) where bucket_key = $1", [taken.key]);
+      return;
+    }
+    const used = dailyMemory.get(taken.key);
+    if (used) dailyMemory.set(taken.key, used - 1);
+  } catch (e) {
+    console.warn(`[daily-cap] refund of ${taken.key} failed: ${(e as Error).message}`);
+  }
 }
 
-/** Whether today's shared match budget still has room, without spending any of it. */
-export async function dailyMatchesLeft(): Promise<boolean> {
+/**
+ * Whether today's shared match budget still has room, without spending any of it. "unavailable" when Postgres
+ * cannot be reached, so the caller fails closed instead of admitting paid work.
+ */
+export async function dailyMatchesLeft(): Promise<"open" | "spent" | "unavailable"> {
   const key = dayKey("matches");
   if (hasDb()) {
     try {
       const [row] = await sql<{ hits: number }>("select hits from public.rate_limits where bucket_key = $1", [key]);
-      return (row?.hits ?? 0) < DAILY_CAPS.matches;
-    } catch {}
+      return (row?.hits ?? 0) < DAILY_CAPS.matches ? "open" : "spent";
+    } catch (e) {
+      console.warn(`[daily-cap] database unavailable for the match peek: ${(e as Error).message}`);
+      return "unavailable";
+    }
   }
-  return (dailyMemory.get(key) ?? 0) < DAILY_CAPS.matches;
+  return (dailyMemory.get(key) ?? 0) < DAILY_CAPS.matches ? "open" : "spent";
 }
 
 /** One new Quick Play round or 1V1/Party render from today's shared budget (DAILY_MATCH_CAP). */
 export const takeDailyMatch = () => takeDaily("matches");
-export const refundDailyMatch = () => refundDaily("matches");
+/**
+ * The same take, run on `db` inside the caller's transaction (the room render lease uses this, so the lease and the
+ * charge commit or roll back together). Database errors are not caught here: they roll the transaction back.
+ */
+export async function takeDailyMatchIn(db: Db): Promise<DailyBudget> {
+  const key = dayKey("matches");
+  const { rows } = await db.query<{ hits: number }>(DAILY_TAKE_SQL, [key, DAILY_CAPS.matches]);
+  return dailyOutcome("matches", key, rows);
+}
 /** One Custom Deck Forge run from today's budget (DAILY_FORGE_CAP). */
 export const takeDailyForge = () => takeDaily("forge");
 /** One IDEA bubble from today's budget (DAILY_IDEA_CAP). */
 export const takeDailyIdea = () => takeDaily("ideas");
+
+/** The answer for a daily take that failed: 503 when the budget could not be checked, otherwise the 429 cap message. */
+export const dailyDenied = (b: DailyBudget, capMessage: string) =>
+  b.unavailable ? Response.json({ error: PRESS_BUSY_MESSAGE }, { status: 503, headers: { "retry-after": String(b.retryAfterSec) } }) : tooMany(b, capMessage);
 
 /** The standard 429 answer. */
 export const tooMany = (b: Budget, message: string) => Response.json({ error: message }, { status: 429, headers: { "retry-after": String(b.retryAfterSec) } });

@@ -477,16 +477,18 @@ export async function act(code: string, token: string | null, action: { type: "s
 /**
  * Take the render or publish lease for a room in `statuses`: a fresh lock_token that every write of the paid work
  * must still hold. Null when another request holds the lease or the room moved on. After PRESS_ATTEMPTS leases the
- * room stops retrying (and spending) and ends without a comic.
+ * room stops retrying (and spending) and ends without a comic. Pass `db` to take it inside the caller's transaction.
  */
-export async function takeLease(code: string, statuses: RoomStatus[]): Promise<(RoomRow & { lock_token: string }) | null> {
-  const [room] = await sql<RoomRow & { lock_token: string }>(
+export async function takeLease(code: string, statuses: RoomStatus[], db: Db | null = null): Promise<(RoomRow & { lock_token: string }) | null> {
+  const [room] = await rows<RoomRow & { lock_token: string }>(
+    db,
     `update public.rooms set lock_until = now() + make_interval(secs => $3), lock_token = gen_random_uuid(), press_attempts = press_attempts + 1, updated_at = now()
      where code = $1 and status = any($2::text[]) and (lock_until is null or lock_until < now()) and press_attempts < $4 returning *`,
     [code, statuses, LEASE_SECONDS, PRESS_ATTEMPTS],
   );
   if (room) return room;
-  const [gaveUp] = await sql<{ code: string }>(
+  const [gaveUp] = await rows<{ code: string }>(
+    db,
     `update public.rooms set status = 'done', lock_until = null, lock_token = null, updated_at = now()
      where code = $1 and status = any($2::text[]) and (lock_until is null or lock_until < now()) and press_attempts >= $3 returning code`,
     [code, statuses, PRESS_ATTEMPTS],

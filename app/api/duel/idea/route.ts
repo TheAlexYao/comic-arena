@@ -5,7 +5,7 @@ import { ROOM_CODE } from "@/lib/rooms";
 import { suggestBubble } from "@/lib/server/comedy";
 import { hasDb } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
-import { clientIp, refundIdea, takeDailyIdea, takeIdea, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, dailyDenied, refundIdea, takeDailyIdea, takeIdea, tooMany } from "@/lib/server/rate-limit";
 import { fillOf, loadRoom, roundCard } from "@/lib/server/rooms";
 import { deckOf, packCards } from "@/lib/server/packs";
 import { getJson } from "@/lib/server/storage";
@@ -75,11 +75,12 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   const budget = await takeIdea(ip);
   if (!budget.ok) return tooMany(budget, "The idea department is on a smoke break. Write your own for now.");
-  // The site-wide daily budget, taken after every validation; if it is spent, the player keeps their hourly idea.
+  // The site-wide daily budget, taken after every validation; if it is spent (or Postgres is unreachable, which
+  // fails closed with a 503), the player keeps their hourly idea.
   const daily = await takeDailyIdea();
   if (!daily.ok) {
-    void refundIdea(ip);
-    return tooMany(daily, "The idea department hit today's daily limit. Write your own bubble, or come back tomorrow!");
+    await refundIdea(ip); // never throws
+    return dailyDenied(daily, "The idea department hit today's daily limit. Write your own bubble, or come back tomorrow!");
   }
 
   const t0 = Date.now();

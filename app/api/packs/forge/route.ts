@@ -3,7 +3,7 @@ import { cleanName } from "@/lib/rooms";
 import { forgePackCards } from "@/lib/server/comedy";
 import { hasDb } from "@/lib/server/db";
 import { createPack } from "@/lib/server/packs";
-import { clientIp, refundForge, takeDailyForge, takeForge, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, dailyDenied, refundForge, takeDailyForge, takeForge, tooMany } from "@/lib/server/rate-limit";
 import { keepalive } from "@/lib/server/room-api";
 
 // The Custom Deck Forge: { theme, creatorName } -> a validated 16-card pack saved to public.custom_packs with a
@@ -24,11 +24,12 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   const budget = await takeForge(ip);
   if (!budget.ok) return tooMany(budget, `The forge is cooling down. You can forge another pack in about ${Math.ceil(budget.retryAfterSec / 60)} min.`);
-  // The site-wide daily budget, taken after validation; if it is spent, the player keeps their hourly forge.
+  // The site-wide daily budget, taken after validation; if it is spent (or Postgres is unreachable, which fails
+  // closed with a 503), the player keeps their hourly forge.
   const daily = await takeDailyForge();
   if (!daily.ok) {
-    void refundForge(ip);
-    return tooMany(daily, "The comic forge hit today's daily limit. Play a pack from the shelf, or come back tomorrow!");
+    await refundForge(ip); // never throws
+    return dailyDenied(daily, "The comic forge hit today's daily limit. Play a pack from the shelf, or come back tomorrow!");
   }
 
   return keepalive(

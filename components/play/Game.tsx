@@ -81,10 +81,44 @@ export default function Game() {
     setThinking(false);
   };
 
+  // ✨ IDEA: one deadpan speech bubble from the Comedy Brain. Optional; the player can keep it, edit it or tap again.
+  // The next idea is fetched ahead of time (on entering Step 2 and after each tap), so a tap usually fills at once.
+  const fetchIdea = (whiteCardId: string | null): Promise<{ bubble?: string; error?: string }> =>
+    fetch("/api/duel/idea", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ round, blackCardId: black.id, whiteCardId, matchId }) })
+      .then(async (res) => {
+        const json = await res.json().catch(() => ({}));
+        return res.ok && typeof json.bubble === "string" ? { bubble: json.bubble as string } : { error: typeof json.error === "string" ? json.error : undefined };
+      })
+      .catch(() => ({}));
+  const nextIdea = useRef<{ key: string; job: ReturnType<typeof fetchIdea> } | null>(null);
+  const ideaKey = (whiteCardId: string | null) => `${round}|${black.id}|${whiteCardId ?? ""}`;
+  const prefetchIdea = (whiteCardId: string | null) => {
+    nextIdea.current = { key: ideaKey(whiteCardId), job: fetchIdea(whiteCardId) };
+  };
+
+  const getIdea = async () => {
+    if (thinking || locked) return;
+    const seq = ++ideaSeq.current;
+    const key = ideaKey(picked);
+    const job = nextIdea.current?.key === key ? nextIdea.current.job : fetchIdea(picked);
+    nextIdea.current = null;
+    sfx("pick");
+    setThinking(true);
+    const idea = await job;
+    if (seq !== ideaSeq.current) return;
+    setThinking(false);
+    if (!idea.bubble) return pop(idea.error || "The idea department went quiet. Write your own, or leave it blank.");
+    setBubble(idea.bubble.slice(0, 70));
+    sfx("pop");
+    pop("Yours if you want it. Edit it, keep it, or tap IDEA again.");
+    prefetchIdea(picked);
+  };
+
   const startDraw = (freestyle: boolean) => {
     dropIdea();
     sfx(freestyle ? "whoosh" : "select");
     if (freestyle) setPicked(null);
+    if (nextIdea.current?.key !== ideaKey(freestyle ? null : picked)) prefetchIdea(freestyle ? null : picked);
     pop(freestyle ? "Freestyle! Your drawing fills the blank. Clock is running." : "Card's in. Now make it funny. Clock is running.");
     setPhase("draw");
   };
@@ -94,31 +128,6 @@ export default function Game() {
     sfx("flip");
     pop("Second thoughts? The clock waits while you shop.");
     setPhase("pick");
-  };
-
-  // ✨ IDEA: one deadpan speech bubble from the Comedy Brain. Optional; the player can keep it, edit it or tap again.
-  const getIdea = async () => {
-    if (thinking || locked) return;
-    const seq = ++ideaSeq.current;
-    sfx("pick");
-    setThinking(true);
-    try {
-      const res = await fetch("/api/duel/idea", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ round, blackCardId: black.id, whiteCardId: picked, matchId }),
-      });
-      const json = await res.json().catch(() => ({}));
-      if (seq !== ideaSeq.current) return;
-      if (!res.ok || typeof json.bubble !== "string") throw new Error(json.error || "No idea came back.");
-      setBubble(json.bubble.slice(0, 70));
-      sfx("pop");
-      pop("Yours if you want it. Edit it, keep it, or tap IDEA again.");
-    } catch (e) {
-      if (seq === ideaSeq.current) pop(e instanceof Error && e.message !== "Failed to fetch" && !e.message.startsWith("No idea") ? e.message : "The idea department went quiet. Write your own, or leave it blank.");
-    } finally {
-      if (seq === ideaSeq.current) setThinking(false);
-    }
   };
 
   const send = useCallback(async (body: Payload) => {

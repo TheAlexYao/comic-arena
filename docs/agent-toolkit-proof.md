@@ -201,3 +201,29 @@ Headless Chromium, two full 2-round matches through the UI (1280x800 and 390x844
   PLAY THE STRIP: narrator caption types first, then the speech bubble; DOWNLOAD PNG includes both captions
   zero console errors
 ```
+
+### 9. Production deployment (2026-12-08)
+
+Approved by Alex. `production` uses the same S3 bucket integration (`comic_media`), the same pinned Bedrock inference profile (`comic_ai`, `us.amazon.nova-2-lite-v1:0`) and its own `GEMINI_API_KEY` secret, all on the personal `default` profile in `us-east-1`:
+
+```text
+$ aws amplifygen3 integration connect --name comic_ai -e production --profile default
+$ aws amplifygen3 integration connect --name comic_media -e production --profile default
+$ printf %s "$GEMINI_API_KEY" | aws amplifygen3 var set GEMINI_API_KEY --secret -e production --profile default
+✓ Set GEMINI_API_KEY in production environment
+$ aws amplifygen3 var list --all -e production --profile default
+BEDROCK_MODEL_ID, BEDROCK_REGION, BUCKET_NAME, BUCKET_REGION, GEMINI_API_KEY (values not shown)
+
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID zfcnq3du57 created in Environment production!
+  ✓ Deployment succeeded! (31s)
+  Visit:    https://comic-arena.amplify.app
+✓ https://comic-arena.amplify.app answers 200 after 1s
+
+GET / -> 200, GET /play -> 200, GET /comic/f457309a-381e-457a-ad33-1f78755d8753 -> 200
+POST /api/duel/round r1 -> 200 in 21.0s, degraded [] (narrator captions + nextPrompt returned)
+POST /api/duel/round r2 -> 200 in 11.6s, degraded [], twistCard equals the stored Round 1 nextPrompt
+POST /api/comic -> 200, GET /comic/<id> -> 200, panel image from S3 -> 200
+Server log: models=gemini-nano-banana-3,gemini-nano-banana-3 for both rounds, degraded=none, lastWord=critic
+Headless Chromium on production at 390x844: Step 1 fits (scrollHeight = innerHeight), zero console errors
+```

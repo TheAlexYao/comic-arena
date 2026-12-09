@@ -7,6 +7,8 @@
 
 Built for the AWS Amplify "Amplify Your Ideas" hackathon (`#personal-expression`).
 
+**Play it:** https://comic-arena.amplify.app (production). The `preview` environment, https://preview-c624--comic-arena.amplify.app, gets each change first.
+
 ## How a match works (about 90 seconds)
 
 1. **Title screen.** Pick **QUICK PLAY** to battle the AI Rival right away. No sign-up. (**1V1** and **PARTY MODE** preview the next update and jump into Quick Play.)
@@ -37,7 +39,7 @@ Browser (Next.js 16 App Router, React 19)
   │  GET  /comic/<id>       the shareable strip
   │  GET  /api/media/...    rendered panels, streamed from S3
   ▼
-AWS Amplify Gen 3 (hosting + server compute, preview environment)
+AWS Amplify Gen 3 (hosting + server compute; production and preview environments)
   ├── Amazon Bedrock  (first-party `bedrock` integration, Amazon Nova 2 Lite)
   │     AI Rival picks the card that fills the blank funniest, writes a line and a visual gag
   │     Comic Critic judges both rendered panels blind (vision): scores, roast, a caption per panel
@@ -109,6 +111,12 @@ aws amplifygen3 integration connect bedrock --name comic_ai \
   --arn arn:aws:bedrock:us-east-1:<account-id>:inference-profile/us.amazon.nova-2-lite-v1:0 --env preview
 printf %s "$GEMINI_API_KEY" | aws amplifygen3 var set GEMINI_API_KEY --secret --env preview
 aws amplifygen3 deploy            # deploys to the preview environment and prints its URL
+
+# production: connect the same integrations and secret, then deploy
+aws amplifygen3 integration connect --name comic_media --env production
+aws amplifygen3 integration connect --name comic_ai --env production
+printf %s "$GEMINI_API_KEY" | aws amplifygen3 var set GEMINI_API_KEY --secret --env production
+aws amplifygen3 deploy --env production
 ```
 
 The build runs `npx @aws-amplifygen3/adapter-nextjs` (see `amplify.jsonc`). The commands this project actually ran, with their output, are in [docs/agent-toolkit-proof.md](docs/agent-toolkit-proof.md).

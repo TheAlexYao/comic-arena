@@ -9,10 +9,32 @@ export interface Scores {
   total: number; // concept + comedy + wildcard + bonus, before any round multiplier
 }
 
+/** strip2: the original two single panels over two rounds. strip4: one round, one 2K 2x2 4-panel strip per contender. */
+export type StripFormat = "strip2" | "strip4";
+
+/** One beat of a 4-panel strip, as the Showrunner wrote it. */
+export interface StripBeat {
+  shot: string; // the camera: wide establishing, medium, tight close-up, wide payoff
+  action: string;
+  speaker: string; // who says the line ("" for a silent beat)
+  dialogue: string; // at most 7 words; panel 4 of a player's strip is their own bubble, word for word
+}
+
+/** A whole 4-panel strip script: title, narrator bar, locked characters and exactly 4 beats. */
+export interface StripScript {
+  title: string;
+  narrator: string;
+  characters: string[];
+  panels: StripBeat[];
+}
+
 export interface PanelResult {
   side: "a" | "b"; // a = player, b = AI Rival
   who: string; // "YOU" or "AI RIVAL"
-  imageUrl: string;
+  imageUrl: string; // strip4: the full 2K 4-panel strip
+  thumbUrl?: string; // strip4: a 1024px preview of the same strip (cards, vote grids, the gallery)
+  format?: "strip4"; // absent on 2-panel strips
+  script?: StripScript; // strip4 only
   bubble: string;
   whiteCard: string | null;
   gag?: string;
@@ -24,6 +46,7 @@ export interface PanelResult {
 export interface RoundResult {
   matchId: string;
   round: 1 | 2;
+  format?: StripFormat; // strip4: the whole match is this one round (older rounds: strip2)
   multiplier: number;
   blackCard: string; // the Round 1 prompt
   twistCard: string | null; // Round 2: the narrator continuation it filled (older rounds: a random Plot Twist card)
@@ -39,6 +62,7 @@ export interface RoundResult {
   blindOrder?: "ab" | "ba"; // the order the Critic saw the panels in, as anonymous ENTRY 1 and ENTRY 2
   styleId?: StyleId; // the match's Style Cartridge, fixed by Round 1 (older rounds: MODERN COMIC)
   packSlug?: string | null; // the Custom Deck Forge pack the match played, fixed by Round 1
+  lastWords?: [string, string]; // strip4: the Critic's sign-off for [a, b], used for whichever strip is published
 }
 
 export interface ComicRecord {
@@ -46,8 +70,10 @@ export interface ComicRecord {
   createdAt: string;
   blackCard: string;
   twistCard: string; // the Round 2 prompt: a narrator continuation (older strips: a Plot Twist card)
-  canon: PanelResult[]; // panel 1, panel 2
-  cut: PanelResult[]; // the two panels that lost
+  format?: StripFormat; // older strips: strip2
+  title?: string; // strip4: the winning strip's title
+  canon: PanelResult[]; // strip2: panel 1, panel 2. strip4: the one winning 4-panel strip
+  cut: PanelResult[]; // the panels (strip2) or whole strips (strip4) that lost
   roasts: string[];
   lastWord?: string; // the Critic's sign-off on the two published canon panels only
   finalScore: { you: number; rival: number };
@@ -74,4 +100,6 @@ export interface GalleryComic {
   roast: string;
   createdAt: string;
   styleId: StyleId;
+  format: StripFormat;
+  stripTitle: string | null; // strip4 only
 }

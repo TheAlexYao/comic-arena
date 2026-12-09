@@ -13,8 +13,11 @@ const memory = new Map<string, { body: Buffer; type: string }>();
 
 export const hasBucket = () => Boolean(Bucket);
 
-/** Keys the media route is allowed to serve: Quick Play panels and room panels. Sketches and records stay private. */
-export const MEDIA_KEY = /^panels\/(?:[a-z0-9-]{8,40}\/r[12]-(a|b)(-[a-f0-9]{8})?|room-[a-z]{4}-[a-z0-9]{8}\/r[12]-[a-f0-9]{8}-[a-f0-9]{8})\.(png|jpg|webp)$/;
+/**
+ * Keys the media route is allowed to serve: Quick Play, AI Arena and room panels and 4-panel strips, plus each
+ * strip's `-t` preview. Sketches and records stay private.
+ */
+export const MEDIA_KEY = /^panels\/(?:[a-z0-9-]{8,40}\/r[12]-(a|b)(-[a-f0-9]{8})?|room-[a-z]{4}-[a-z0-9]{8}\/r[12]-[a-f0-9]{8}-[a-f0-9]{8})(-t)?\.(png|jpg|webp)$/;
 /** Where a room player's raw sketch is kept until its panel renders (never served to browsers). */
 export const SKETCH_KEY = /^sketches\/room-[a-z]{4}-[a-z0-9]{8}\/r[12]-[a-f0-9]{8}-[a-f0-9]{8}\.(png|jpg|webp)$/;
 

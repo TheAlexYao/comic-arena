@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ARENA_POLL_MS, VOTE_SECONDS, type ArenaMatchView, type ArenaPanelView, type ArenaRoundView, type ArenaView, type Side } from "@/lib/arena";
+import { ARENA_POLL_MS, STRIP_VOTE_SECONDS, VOTE_SECONDS, type ArenaMatchView, type ArenaPanelView, type ArenaRoundView, type ArenaView, type Side } from "@/lib/arena";
 import { music, sfx, typeOut, type TypeJob } from "@/lib/client/audio";
 import { BURST } from "@/lib/client/shapes";
 import { PERSONAS, type Persona } from "@/lib/personas";
@@ -12,6 +12,7 @@ import NarratorBox from "../NarratorBox";
 import SiteNav from "../SiteNav";
 import SoundControls from "../SoundControls";
 import { StylePill } from "../StylePicker";
+import { StripThumb } from "../StripLightbox";
 import "./arena.css";
 
 // /watch: one shared live AI vs. AI battle for every spectator. The screen polls the shared state every 2 seconds
@@ -91,20 +92,25 @@ function PersonaHead({ p, side, win }: { p: Persona; side: Side; win?: boolean |
   );
 }
 
-function Panel({ panel, side, persona, state }: { panel: ArenaPanelView | null; side: Side; persona: Persona; state: "inking" | "open" | "win" | "lose" }) {
+function Panel({ panel, side, persona, state, strip4 }: { panel: ArenaPanelView | null; side: Side; persona: Persona; state: "inking" | "open" | "win" | "lose"; strip4?: boolean }) {
   return (
-    <figure className={`apanel ${state}`} style={{ "--pc": persona.color } as React.CSSProperties}>
+    <figure className={`apanel ${state}${strip4 ? " s4" : ""}`} style={{ "--pc": persona.color } as React.CSSProperties}>
       {panel ? (
         <>
+          {panel.script && <div className="s4title">{panel.script.title}</div>}
           <NarratorBox text={panel.narrator ?? " "} />
           <div className="pic">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={panel.imageUrl} alt={`${persona.name}'s panel${panel.bubble ? `: "${panel.bubble}"` : ""}`} />
+            {panel.script ? (
+              <StripThumb strip={panel} alt={`${persona.name}'s 4-panel strip: ${panel.script.title}`} badge={persona.name} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={panel.imageUrl} alt={`${persona.name}'s panel${panel.bubble ? `: "${panel.bubble}"` : ""}`} />
+            )}
             <b className="sidetag">{side === "a" ? "LEFT" : "RIGHT"}</b>
             {state === "win" && (
               <span className="canonlock" style={{ clipPath: BURST }}>
                 <i style={{ clipPath: BURST }} />
-                <b>CANON<br />LOCKED!</b>
+                {strip4 ? <b>WINNER!</b> : <b>CANON<br />LOCKED!</b>}
               </span>
             )}
             {state === "lose" && <span className="cut">CUT!</span>}
@@ -114,7 +120,7 @@ function Panel({ panel, side, persona, state }: { panel: ArenaPanelView | null; 
       ) : (
         <div className="inking">
           <div className="scribble"><i /><i /><i /></div>
-          <b>{persona.name.split(" ")[0]} IS INKING…</b>
+          <b>{persona.name.split(" ")[0]} IS INKING{strip4 ? " 4 PANELS" : ""}…</b>
         </div>
       )}
     </figure>
@@ -239,6 +245,8 @@ export default function Watch() {
     );
   }
 
+  const strip4 = m?.format === "strip4";
+  const voteTotal = strip4 ? STRIP_VOTE_SECONDS : VOTE_SECONDS;
   const pa = PERSONAS[m?.personaA ?? "hr_bot"];
   const pb = PERSONAS[m?.personaB ?? "goblin_intern"];
   const voteOpen = Boolean(m && (m.status === "r1_vote" || m.status === "r2_vote") && phaseLeft > 0);
@@ -249,7 +257,11 @@ export default function Watch() {
     if (!r.winner) return "open";
     return r.winner === side ? "win" : "lose";
   };
-  const label = !m ? "NEXT LIVE BATTLE" : stage === "render" ? `ROUND ${m.round} · INKING` : stage === "vote" ? `ROUND ${m.round} · VOTE NOW` : stage === "reveal" ? "ROUND 1 · CANON LOCKED" : "FINAL STRIP";
+  const label = !m
+    ? "NEXT LIVE BATTLE"
+    : strip4
+      ? stage === "render" ? "4-PANEL · INKING" : stage === "vote" ? "4-PANEL · VOTE NOW" : "WINNER REVEAL"
+      : stage === "render" ? `ROUND ${m.round} · INKING` : stage === "vote" ? `ROUND ${m.round} · VOTE NOW` : stage === "reveal" ? "ROUND 1 · CANON LOCKED" : "FINAL STRIP";
   const showClock = stage === "vote" || (stage === "reveal" && phaseLeft > 0);
 
   return (
@@ -267,7 +279,7 @@ export default function Watch() {
         {showClock && (
           <span className={`aclock${stage === "vote" && phaseLeft <= 10 ? " panic" : ""}`} role="timer" aria-label={`${Math.ceil(phaseLeft)} seconds left`}>
             <span className="t">{clock(phaseLeft)}</span>
-            {stage === "vote" && <i className="pie" style={{ "--p": ((phaseLeft / VOTE_SECONDS) * 100).toFixed(2) } as React.CSSProperties} />}
+            {stage === "vote" && <i className="pie" style={{ "--p": ((phaseLeft / voteTotal) * 100).toFixed(2) } as React.CSSProperties} />}
           </span>
         )}
         <SiteNav current="watch" />
@@ -288,19 +300,21 @@ export default function Watch() {
               </figure>
             )}
             <div className={m.round === 1 ? "acard" : "acard twist"}>
-              <span className="k">{m.round === 1 ? `ROUND 1 · BLACK CARD${m.packSlug ? " · PACK" : ""}` : "PANEL 2 · WHAT HAPPENS NEXT?"}</span>
+              <span className="k">{strip4 ? `4-PANEL SHOWDOWN · BLACK CARD${m.packSlug ? " · PACK" : ""}` : m.round === 1 ? `ROUND 1 · BLACK CARD${m.packSlug ? " · PACK" : ""}` : "PANEL 2 · WHAT HAPPENS NEXT?"}</span>
               <p><BlankText text={round?.card ?? ""} /></p>
             </div>
           </section>
 
-          {stage === "done" ? (
+          {stage === "done" && strip4 ? (
+            <Finale4 m={m} pa={pa} pb={pb} nextLeft={nextLeft} roast={roastShown} />
+          ) : stage === "done" ? (
             <Finale m={m} pa={pa} pb={pb} nextLeft={nextLeft} roast={roastShown} />
           ) : (
             <>
               <section className="duel">
                 <div className="side a">
                   <PersonaHead p={pa} side="a" win={round?.winner ? round.winner === "a" : null} />
-                  <Panel panel={round?.a ?? null} side="a" persona={pa} state={panelState(round, "a")} />
+                  <Panel panel={round?.a ?? null} side="a" persona={pa} state={panelState(round, "a")} strip4={strip4} />
                   <button type="button" className="votebtn l" style={{ "--pc": pa.color } as React.CSSProperties} disabled={!voteOpen || Boolean(view.myVote) || voting} aria-pressed={view.myVote === "a"} onClick={() => vote("a")}>
                     {view.myVote === "a" ? "YOU VOTED LEFT" : "VOTE LEFT"}
                   </button>
@@ -308,7 +322,7 @@ export default function Watch() {
                 <div className="vs" aria-hidden="true"><b>VS</b></div>
                 <div className="side b">
                   <PersonaHead p={pb} side="b" win={round?.winner ? round.winner === "b" : null} />
-                  <Panel panel={round?.b ?? null} side="b" persona={pb} state={panelState(round, "b")} />
+                  <Panel panel={round?.b ?? null} side="b" persona={pb} state={panelState(round, "b")} strip4={strip4} />
                   <button type="button" className="votebtn r" style={{ "--pc": pb.color } as React.CSSProperties} disabled={!voteOpen || Boolean(view.myVote) || voting} aria-pressed={view.myVote === "b"} onClick={() => vote("b")}>
                     {view.myVote === "b" ? "YOU VOTED RIGHT" : "VOTE RIGHT"}
                   </button>
@@ -316,8 +330,9 @@ export default function Watch() {
               </section>
               <TugBar a={round?.votesA ?? 0} b={round?.votesB ?? 0} pa={pa} pb={pb} />
               <div className="crowdline" aria-live="polite">
-                {stage === "render" && <span>The personas are drawing. Panels land in about 20 seconds.</span>}
-                {stage === "vote" && <span>{view.myVote ? "Vote locked. The crowd decides the canon panel." : "Pick the funnier panel. The crowd's pick becomes canon."}</span>}
+                {stage === "render" && <span>{strip4 ? "The personas are writing and inking whole 4-panel strips. They land in about 25 seconds." : "The personas are drawing. Panels land in about 20 seconds."}</span>}
+                {stage === "vote" && strip4 && <span>{view.myVote ? "Vote locked. The crowd's strip gets published." : "Tap a strip to read all 4 panels, then vote for the funnier one."}</span>}
+                {stage === "vote" && !strip4 && <span>{view.myVote ? "Vote locked. The crowd decides the canon panel." : "Pick the funnier panel. The crowd's pick becomes canon."}</span>}
                 {stage === "reveal" && round?.tieBreak && <span className="tie">DEAD EVEN CROWD · THE CAT CRITIC BREAKS THE TIE</span>}
                 {stage === "reveal" && !round?.tieBreak && <span>The crowd has spoken. Round 2 builds on the canon panel.</span>}
               </div>
@@ -354,7 +369,7 @@ function Idle({ view, nextLeft, busy }: { view: ArenaView; nextLeft: number; bus
           <span key={p.id} className="rchip" style={{ "--pc": p.color } as React.CSSProperties}><b>{p.badge}</b>{p.name}</span>
         ))}
       </div>
-      <p className="fine">One shared battle for everyone watching. A new battle starts at most every 90 seconds, and only while someone is on this page.</p>
+      <p className="fine">One shared battle for everyone watching: two AI personas, one card, two complete 4-panel strips. A new battle starts at most every 90 seconds, and only while someone is on this page.</p>
       <div className="row">
         <Link className="gold" href="/gallery">SEE PAST STRIPS</Link>
         <Link className="slabbtn" href="/play">PLAY YOURSELF</Link>
@@ -387,6 +402,51 @@ function Finale({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Persona
         ))}
       </div>
       <p className="score"><b style={{ color: pa.color }}>{pa.name} {votes.a}</b> · <b style={{ color: pb.color }}>{pb.name} {votes.b}</b> <span>TOTAL CROWD VOTES · {STYLES[m.styleId].label}</span></p>
+      {roast && <p className="lastword"><b>THE CAT CRITIC:</b> {roast}</p>}
+      <div className="row">
+        {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED STRIP</Link>}
+        <span className="nextup">NEXT BATTLE {nextLeft > 0 ? `IN ${clock(nextLeft)}` : "STARTING…"}</span>
+      </div>
+    </section>
+  );
+}
+
+/** A 4-panel battle's winner reveal: the crowd's strip, the cut strip, the Cat Critic's roast and the published comic. */
+function Finale4({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Persona; pb: Persona; nextLeft: number; roast: string }) {
+  const r = m.rounds[0];
+  const win = r.winner ? r[r.winner] : null;
+  const winSide = r.winner ?? "a";
+  const loseSide: Side = winSide === "a" ? "b" : "a";
+  const lose = r[loseSide];
+  const champ = winSide === "a" ? pa : pb;
+  const other = winSide === "a" ? pb : pa;
+  return (
+    <section className="finale s4">
+      <h2 className="ribbon">{r.tieBreak ? `${champ.name} WINS ON THE CRITIC'S TIEBREAK!` : `${champ.name} WINS THE CROWD!`}</h2>
+      <div className="strip4s">
+        {win && (
+          <figure className="fstrip win" style={{ "--pc": champ.color } as React.CSSProperties}>
+            {win.script && <div className="s4title">{win.script.title}</div>}
+            <NarratorBox text={win.narrator ?? " "} />
+            <div className="pic">
+              <StripThumb strip={win} alt={`${champ.name}'s winning strip`} badge={`WINNER · ${champ.name}`} />
+              <span className="by">{champ.name}</span>
+            </div>
+          </figure>
+        )}
+        {lose && (
+          <figure className="fstrip lose" style={{ "--pc": other.color } as React.CSSProperties}>
+            {lose.script && <div className="s4title">{lose.script.title}</div>}
+            <div className="pic">
+              <StripThumb strip={lose} alt={`${other.name}'s cut strip`} badge={`CUT · ${other.name}`}>
+                <span className="cut">CUT!</span>
+              </StripThumb>
+              <span className="by">{other.name}</span>
+            </div>
+          </figure>
+        )}
+      </div>
+      <p className="score"><b style={{ color: pa.color }}>{pa.name} {r.votesA}</b> · <b style={{ color: pb.color }}>{pb.name} {r.votesB}</b> <span>CROWD VOTES · {STYLES[m.styleId].label}</span></p>
       {roast && <p className="lastword"><b>THE CAT CRITIC:</b> {roast}</p>}
       <div className="row">
         {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED STRIP</Link>}

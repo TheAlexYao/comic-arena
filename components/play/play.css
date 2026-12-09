@@ -450,3 +450,19 @@
 @media (max-width: 360px) {
   .play.on-pick .score, .play.on-stage .score { display: none; }
 }
+
+/* ---------- Full 4-Panel Comic Showdown: whole strips on the reveal desk ---------- */
+.play .desk.s4 .duel { grid-template-columns: repeat(2, minmax(0, min(440px, calc(100dvh - 370px)))); gap: 36px; }
+.play .desk.s4 .front .pic { aspect-ratio: 1; }
+.play .desk.s4 .front .s4title { --s4t-size: 15px; border-bottom: 2px solid rgba(255,198,46,.4); }
+.play .desk.s4 .front .sthumb { position: absolute; inset: 0; height: 100%; }
+.play .desk.s4 .stamp, .play .desk.s4 .total, .play .desk.s4 .burst { pointer-events: none; }
+.play .desk.s4 .stamp.win { top: 99%; }
+.play .desk.s4 .stamp.lose { opacity: .9; }
+.play .after .again { height: 62px; padding: 0 22px; font-size: 22px; display: inline-flex; align-items: center; text-decoration: none; }
+@media (max-width: 900px) {
+  .play .desk.s4 .duel { grid-template-columns: minmax(0, 520px); }
+}
+@media (max-width: 720px) {
+  .play .after .again { height: 56px; font-size: 19px; }
+}

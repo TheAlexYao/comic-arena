@@ -14,6 +14,7 @@ import SoundControls from "../SoundControls";
 import { StylePill } from "../StylePicker";
 import Slam from "../play/Slam";
 import Stage from "../play/Stage";
+import { StripThumb } from "../StripLightbox";
 import TurnSteps, { type LockPayload } from "./TurnSteps";
 import QrCode from "./QrCode";
 import "../play/play.css";
@@ -29,7 +30,16 @@ function duelResult(view: RoomView): RoundResult | null {
   const mine = view.panels.find((p) => p.mine);
   const other = view.panels.find((p) => !p.mine);
   if (!mine || !other || !view.round) return null;
-  const side = (p: RoomPanelView, s: "a" | "b") => ({ side: s, who: p.name ?? "", imageUrl: p.imageUrl, bubble: p.bubble, whiteCard: p.whiteCard, narrator: p.narrator, scores: p.scores ?? ZERO });
+  const side = (p: RoomPanelView, s: "a" | "b") => ({
+    side: s,
+    who: p.name ?? "",
+    imageUrl: p.imageUrl,
+    ...(p.script ? { format: "strip4" as const, script: p.script, thumbUrl: p.thumbUrl } : {}),
+    bubble: p.bubble,
+    whiteCard: p.whiteCard,
+    narrator: p.narrator,
+    scores: p.scores ?? ZERO,
+  });
   return {
     matchId: view.code,
     round: view.round,
@@ -69,6 +79,7 @@ export default function PlayerRoom({ code }: { code: string }) {
   const stage = view ? stageOf(view.status) : null;
   const round = view?.round ?? 1;
   const is1v1 = view?.mode === "1v1";
+  const strip4 = view?.format === "strip4";
   const opponent = view?.players.find((p) => p.id !== view.me?.playerId) ?? null;
   const left = Math.min(DRAW_SECONDS, useCountdown(stage === "draw" ? (view?.roundDeadline ?? null) : null, now));
   const voteLeft = useCountdown(stage === "vote" ? (view?.voteDeadline ?? null) : null, now);
@@ -200,7 +211,7 @@ export default function PlayerRoom({ code }: { code: string }) {
     const rival = is1v1
       ? { title: opponent?.name ?? "OPPONENT", line: opponent?.locked ? "LOCKED IN! The clock is all yours." : opponent?.isBot ? "is picking a card and sketching something loud" : "OPPONENT IS DRAWING…" }
       : { title: "THE ROOM", line: `${lockedCount} of ${view.players.length} locked in` };
-    body = <TurnSteps key={round} code={code} round={round} cardText={card} canon={view.canon} hand={hand} left={left} rival={rival} onLock={lock} />;
+    body = <TurnSteps key={round} code={code} round={round} cardText={card} canon={view.canon} hand={hand} left={left} rival={rival} onLock={lock} strip4={strip4} />;
   } else if (stage === "draw" && view.submitted) {
     body = is1v1 ? (
       <div className="phonewait">
@@ -229,7 +240,8 @@ export default function PlayerRoom({ code }: { code: string }) {
         onNext={() => { sfx("select"); void act({ type: "ready" }); }}
         busyNext={busy}
         names={{ a: "YOU", b: opponent?.name ?? "RIVAL" }}
-        nextLabel={round === 1 ? "WHAT HAPPENS NEXT? →" : "SEE YOUR COMIC STRIP →"}
+        strip4={strip4}
+        nextLabel={round === 1 && !strip4 ? "WHAT HAPPENS NEXT? →" : "SEE YOUR COMIC STRIP →"}
         waiting={ready && !opponent?.isBot ? `WAITING FOR ${opponent?.name ?? "YOUR RIVAL"}…` : undefined}
       />
     );
@@ -237,7 +249,38 @@ export default function PlayerRoom({ code }: { code: string }) {
     body = (
       <div className="phonewait">
         <h1 className="inked">SENT TO THE PRESS! EYES ON THE TV</h1>
-        <p className="big">Every panel is inking at once.</p>
+        <p className="big">{strip4 ? "Every 4-panel strip is inking at once." : "Every panel is inking at once."}</p>
+      </div>
+    );
+  } else if (stage === "vote" && strip4) {
+    const vote = (p: RoomPanelView) => {
+      if (p.mine || busy) return;
+      sfx("stamp");
+      void act({ type: "vote", submissionId: p.id });
+    };
+    body = (
+      <div className="phonevote s4">
+        <h1 className="inked">VOTE FOR THE FUNNIEST STRIP</h1>
+        <p>{view.myVote ? "Voted! You can switch until the clock runs out." : "Tap a strip to read all 4 panels. You cannot vote for your own."} <b>{Math.ceil(voteLeft)}s</b></p>
+        <div className="votegrid">
+          {view.panels.map((p) => (
+            <div key={p.id} className={`vote4${p.mine ? " mine" : ""}${view.myVote === p.id ? " picked" : ""}`}>
+              <StripThumb
+                strip={p}
+                alt={`Strip ${p.letter}${p.script ? `: ${p.script.title}` : ""}`}
+                badge={p.mine ? `STRIP ${p.letter} · YOURS` : `STRIP ${p.letter}`}
+                action={{ label: p.mine ? "YOUR OWN STRIP" : view.myVote === p.id ? `VOTED STRIP ${p.letter}` : `VOTE STRIP ${p.letter}`, onClick: () => vote(p), disabled: p.mine || busy, pressed: view.myVote === p.id }}
+              >
+                <b className="letter">{p.letter}</b>
+                {p.mine && <span className="tag">YOUR STRIP</span>}
+                {view.myVote === p.id && <span className="tag yes">YOUR VOTE</span>}
+              </StripThumb>
+              <button type="button" className="vbtn" disabled={p.mine || busy} aria-pressed={view.myVote === p.id} onClick={() => vote(p)}>
+                {p.mine ? "YOURS" : view.myVote === p.id ? "VOTED ✓" : `VOTE ${p.letter}`}
+              </button>
+            </div>
+          ))}
+        </div>
       </div>
     );
   } else if (stage === "vote") {
@@ -270,16 +313,23 @@ export default function PlayerRoom({ code }: { code: string }) {
     const mine = view.panels.find((p) => p.mine);
     body = (
       <div className="phonewait">
-        <h1 className="inked">{win?.mine ? "YOUR PANEL IS CANON!" : `${win?.name ?? "SOMEONE"} TAKES THE PAGE!`}</h1>
-        {mine && <p className="big">Your panel got <b>{mine.votes ?? 0}</b> vote{mine.votes === 1 ? "" : "s"}.</p>}
-        {win && (
+        <h1 className="inked">{strip4 ? (win?.mine ? "YOUR STRIP WINS!" : `${win?.name ?? "SOMEONE"}'S STRIP WINS!`) : win?.mine ? "YOUR PANEL IS CANON!" : `${win?.name ?? "SOMEONE"} TAKES THE PAGE!`}</h1>
+        {mine && <p className="big">Your {strip4 ? "strip" : "panel"} got <b>{mine.votes ?? 0}</b> vote{mine.votes === 1 ? "" : "s"}.</p>}
+        {win && strip4 && (
+          <figure className="phonepanel s4">
+            {win.script && <div className="s4title">{win.script.title}</div>}
+            <NarratorBox text={win.narrator} />
+            <StripThumb strip={win} alt={`Winning strip by ${win.name}`} badge={`${win.name} WINS`} />
+          </figure>
+        )}
+        {win && !strip4 && (
           <figure className="phonepanel">
             <NarratorBox text={win.narrator} />
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={win.imageUrl} alt={`Canon panel by ${win.name}`} />
           </figure>
         )}
-        <p>Eyes on the TV. {round === 1 ? "Round 2 is next." : "The comic prints next."}</p>
+        <p>Eyes on the TV. {round === 1 && !strip4 ? "Round 2 is next." : "The comic prints next."}</p>
       </div>
     );
   } else if (stage === "publishing" || stage === "done") {
@@ -312,7 +362,7 @@ export default function PlayerRoom({ code }: { code: string }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/brand/logo-comic-arena.png" alt="" />
         </Link>
-        <span className="round"><span className="m">{is1v1 ? "1V1" : "PARTY"} · </span>{code}{stage !== "lobby" ? ` · R${round}/2` : ""}</span>
+        <span className="round"><span className="m">{is1v1 ? "1V1" : "PARTY"} · </span>{code}{stage !== "lobby" ? (strip4 ? " · 4-PANEL" : ` · R${round}/2`) : ""}</span>
         <span className="phase inked">{label}</span>
         {stage === "lobby" && <StylePill styleId={view.styleId} />}
         {me && <span className="score"><b>{me.name} {me.score}</b>{is1v1 && opponent && <i>{opponent.name} {opponent.score}</i>}</span>}

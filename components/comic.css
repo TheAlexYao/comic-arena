@@ -54,3 +54,41 @@
 }
 @media (prefers-reduced-motion: reduce) { .comic .pn.talk .pic::after { animation: none; } }
 .comic .arenapill { --chip: var(--taste-red); color: var(--taste-white); }
+
+/* ---------- the published Full 4-Panel Comic and its Guided View ---------- */
+.comic.c4 .wrap { max-width: 1240px; }
+.c4 .s4grid { display: grid; grid-template-columns: minmax(0, min(100%, calc(100dvh - 300px), 760px)) minmax(300px, 1fr); gap: 24px; align-items: start; }
+.c4 .s4frame { margin: 0; display: flex; flex-direction: column; background: var(--taste-ink); border: 5px solid var(--taste-ink); border-radius: 6px; box-shadow: 0 8px 0 #0c0518, 0 0 0 3px rgba(255,253,245,.14); --narr-size: clamp(13px, 1.3vw, 17px); }
+.c4 .s4head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px 6px; }
+.c4 .s4name { flex: 1 1 100%; min-width: 0; margin: 0; font: 400 clamp(18px, 1.9vw, 26px)/1.05 var(--taste-display); letter-spacing: .04em; color: var(--taste-sun); -webkit-text-stroke: .14em var(--taste-ink); paint-order: stroke fill; overflow-wrap: anywhere; }
+.c4 .s4pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.fmtpill { padding: 5px 9px 4px; border-radius: 8px; border: 2px solid var(--taste-ink); background: var(--taste-sun); color: var(--taste-ink); font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; white-space: nowrap; }
+.fmtpill.m-quick { background: var(--taste-white); }
+.fmtpill.m-1v1 { background: var(--taste-cyan); }
+.fmtpill.m-party { background: var(--taste-pink); color: var(--taste-white); }
+.fmtpill.m-arena { background: var(--taste-red); color: var(--taste-white); }
+.c4 .s4view { position: relative; aspect-ratio: 1; overflow: hidden; background: #fff; cursor: zoom-in; }
+.c4 .s4view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 750ms var(--taste-ease), transform-origin 750ms var(--taste-ease); }
+.c4 .s4frame.playing .s4view { cursor: default; box-shadow: inset 0 0 0 5px var(--taste-pink); }
+.c4 .s4n { position: absolute; left: 12px; top: 12px; z-index: 2; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 50%; background: var(--taste-ink); color: var(--taste-sun); border: 3px solid var(--taste-sun); font: 700 18px/1 var(--taste-mono); animation: pop 260ms var(--taste-pop); }
+.c4 .s4win { position: absolute; right: 10px; bottom: 10px; z-index: 2; padding: 5px 10px 4px; background: var(--taste-pink); color: var(--taste-white); border: 3px solid var(--taste-ink); border-radius: 8px; font: 400 14px/1 var(--taste-display); letter-spacing: .05em; transform: rotate(-3deg); box-shadow: 0 3px 0 var(--taste-ink); }
+.c4 .s4side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.c4 .s4side .now { margin-top: 0; min-height: 84px; align-items: flex-start; flex-wrap: wrap; border-radius: 18px; padding: 12px 16px; }
+.c4 .s4side .now .txt { flex: 1 1 100%; font-size: 18px; line-height: 24px; }
+.c4 .s4dots { display: flex; gap: 8px; }
+.c4 .s4dots i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 3px solid rgba(255,253,245,.35); font: 700 13px/1 var(--taste-mono); font-style: normal; color: rgba(255,253,245,.6); transition: transform 160ms var(--taste-pop); }
+.c4 .s4dots i.on { background: var(--taste-sun); border-color: var(--taste-ink); color: var(--taste-ink); transform: scale(1.15); }
+.c4 .s4side .go { width: 100%; margin: 0; }
+.c4 .s4side .row { margin-top: 0; }
+.c4 .s4card { margin: 0; font: 600 15px/21px var(--taste-sans); color: #e6ddf7; }
+.c4 .s4card b { font: 700 11px/1 var(--taste-mono); letter-spacing: .1em; color: var(--taste-sun); }
+.c4 .cut4 { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 340px)); gap: 18px; }
+.c4 .cutstrip { margin: 0; display: flex; flex-direction: column; background: var(--taste-ink); border: 4px solid var(--taste-ink); border-radius: 6px; box-shadow: 0 6px 0 #0c0518; }
+.c4 .cutstrip img { filter: grayscale(.8) brightness(.8); }
+.c4 .cutstrip .cutstamp { z-index: 2; pointer-events: none; }
+.c4 .cutstrip figcaption { padding: 6px 10px; font: 700 11px/1.2 var(--taste-mono); letter-spacing: .1em; color: rgba(255,253,245,.8); }
+@media (max-width: 900px) {
+  .c4 .s4grid { grid-template-columns: 1fr; }
+  .c4 .s4side .now { min-height: 70px; }
+}
+@media (prefers-reduced-motion: reduce) { .c4 .s4view img { transition: none; } }

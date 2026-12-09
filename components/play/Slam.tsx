@@ -4,7 +4,7 @@ import { useEffect } from "react";
 import { sfx } from "@/lib/client/audio";
 import BlankText from "../BlankText";
 
-/** Full-screen card slam: the Round 1 Black Card, or Panel 2's tailored narrator continuation. Click anywhere to skip. */
+/** Full-screen card slam: the Black Card that opens a 4-panel showdown (or an older 2-panel room's Round 2 continuation). Click anywhere to skip. */
 export default function Slam({ kind, text, onDone }: { kind: "black" | "twist"; text: string; onDone: () => void }) {
   useEffect(() => {
     if (kind === "twist") {
@@ -35,9 +35,9 @@ export default function Slam({ kind, text, onDone }: { kind: "black" | "twist"; 
     );
   }
   return (
-    <div className="slam black" onClick={onDone} role="dialog" aria-label={`Round 1 Black Card: ${text.replace("_____", "blank")}`}>
+    <div className="slam black" onClick={onDone} role="dialog" aria-label={`Black Card: ${text.replace("_____", "blank")}`}>
       <div className="rays" />
-      <div className="band"><span>ISSUE #01 · ROUND 1</span><b>FILL THE BLANK!</b></div>
+      <div className="band"><span>ISSUE #01 · MAKE A 4-PANEL COMIC!</span><b>FILL THE BLANK!</b></div>
       <div className="bcard">
         <span className="k">BLACK CARD</span>
         <p><BlankText text={text} /></p>

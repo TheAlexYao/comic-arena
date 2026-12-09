@@ -1,7 +1,7 @@
 // Shapes and rules shared by the multiplayer API (1V1 and Party Mode) and the room screens.
 import type { WhiteCard } from "@/lib/deck";
 import type { StyleId } from "@/lib/styles";
-import type { Scores } from "@/lib/types";
+import type { Scores, StripFormat, StripScript } from "@/lib/types";
 
 export type RoomMode = "1v1" | "party";
 export type RoomStatus =
@@ -65,6 +65,9 @@ export interface RoomPanelView {
   bubble: string;
   whiteCard: string | null;
   mine: boolean;
+  format?: "strip4"; // a whole 4-panel strip (imageUrl is the 2K strip)
+  thumbUrl?: string; // strip4: the 1024px preview
+  script?: StripScript; // strip4: title, narrator bar and the four beats
   // Revealed only once voting (Party Mode) or judging (1V1) is over:
   playerId?: string;
   name?: string;
@@ -86,6 +89,7 @@ export interface RoomRoundView {
 export interface RoomView {
   code: string;
   mode: RoomMode;
+  format: StripFormat; // strip4: one round that ends in a full 4-panel strip per player
   status: RoomStatus;
   round: 1 | 2 | null;
   serverNow: number;

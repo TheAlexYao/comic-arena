@@ -29,9 +29,10 @@ interface Props {
   left: number; // seconds on the shared clock
   rival: { title: string; line: string }; // "OPPONENT IS DRAWING..." and friends
   onLock: (p: LockPayload) => Promise<void>;
+  strip4?: boolean; // a Full 4-Panel Comic Showdown: the drawing is the Panel 4 punchline
 }
 
-export default function TurnSteps({ code, round, cardText, canon, hand, left, rival, onLock }: Props) {
+export default function TurnSteps({ code, round, cardText, canon, hand, left, rival, onLock, strip4 }: Props) {
   const [step, setStep] = useState<"pick" | "draw">("pick");
   const [picked, setPicked] = useState<string | null>(null);
   const [bubble, setBubble] = useState("");
@@ -134,7 +135,7 @@ export default function TurnSteps({ code, round, cardText, canon, hand, left, ri
             </figure>
           )}
           <div className={round === 1 ? "bcard" : "twistcard"}>
-            <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
+            <span className="k">{strip4 ? "ISSUE #01 · MAKE A 4-PANEL COMIC!" : round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
             <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
           </div>
         </div>
@@ -160,7 +161,7 @@ export default function TurnSteps({ code, round, cardText, canon, hand, left, ri
         <div className="strip">
           {round === 2 && canonImg("mini")}
           <p className="joke">
-            <span className="k">{pickedCard ? "DRAW THIS:" : "FILL THE BLANK WITH YOUR DRAWING!"}</span> <BlankText text={cardText} fill={pickedCard ? pickedCard.text : null} />
+            <span className="k">{strip4 ? (pickedCard ? "DRAW THE PANEL 4 PUNCHLINE!" : "FREESTYLE PANEL 4 PUNCHLINE!") : pickedCard ? "DRAW THIS:" : "FILL THE BLANK WITH YOUR DRAWING!"}</span> <BlankText text={cardText} fill={pickedCard ? pickedCard.text : null} />
           </p>
           <button type="button" className="back" onClick={() => { sfx("flip"); setStep("pick"); }} disabled={locked}>← CARDS</button>
         </div>
@@ -186,11 +187,11 @@ export default function TurnSteps({ code, round, cardText, canon, hand, left, ri
             <div className="pad">
               <div className="rings" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
               <div className="sheet">
-                <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} />
+                <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} hint={strip4 ? "Draw the Panel 4 punchline! Rough stick figures work great." : undefined} />
                 <div className="words">
                   <label className="field bubble">
                     <span>SPEECH BUBBLE</span>
-                    <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => { ideaSeq.current++; setThinking(false); setBubble(e.target.value); }} />
+                    <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder={strip4 ? "Optional: the Panel 4 line" : "Optional: what do they yell?"} onChange={(e) => { ideaSeq.current++; setThinking(false); setBubble(e.target.value); }} />
                     <em>{bubble.length}/70</em>
                     <button type="button" className={`idea${thinking ? " busy" : ""}`} onClick={getIdea} disabled={locked || thinking} aria-label="Suggest a speech bubble idea">
                       <span aria-hidden="true">✨</span> {thinking ? "…" : "IDEA"}

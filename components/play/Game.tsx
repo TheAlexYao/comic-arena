@@ -7,11 +7,9 @@ import { deckFor, type BlackCard, type WhiteCard as Card } from "@/lib/deck";
 import type { Pack } from "@/lib/packs";
 import type { StyleId } from "@/lib/styles";
 import { music, sfx } from "@/lib/client/audio";
-import { NEXT_FALLBACK, panelCaption } from "@/lib/narrator";
 import { BADGE } from "@/lib/client/shapes";
 import type { RoundResult } from "@/lib/types";
 import BlankText from "../BlankText";
-import NarratorBox from "../NarratorBox";
 import SiteNav from "../SiteNav";
 import SoundControls from "../SoundControls";
 import StylePicker from "../StylePicker";
@@ -21,9 +19,10 @@ import Stage from "./Stage";
 import WhiteCard from "./WhiteCard";
 import "./play.css";
 
-// slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock) -> stage; Round 2 opens with the
-// "WHAT HAPPENS NEXT?" slam showing the narrator continuation the Critic wrote for Canon Panel 1.
-type Phase = "slam" | "pick" | "draw" | "stage" | "twist";
+// The Full 4-Panel Comic Showdown, one round:
+// slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock: the Panel 4 punchline) -> stage (both
+// complete 4-panel strips, the blind Critic's verdict) -> SEE YOUR COMIC STRIP (/comic/<id>) or PLAY AGAIN.
+type Phase = "slam" | "pick" | "draw" | "stage";
 const SPRINT = 60;
 const REACT = ["Bold line. Bolder choice.", "That is either a pigeon or a lawsuit.", "Keep going, the clock loves drama.", "I have seen worse. On purpose."];
 
@@ -31,7 +30,7 @@ const newMatchId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random(
 
 interface Payload {
   matchId: string;
-  round: 1 | 2;
+  round: 1;
   blackCardId: string;
   whiteCardId: string | null;
   handIds: string[];
@@ -47,16 +46,14 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
   const [deck] = useState(() => deckFor(pack)); // a Custom Deck Forge pack layered over the core deck, or the core deck
   const [styleId, setStyleId] = useState<StyleId>(initialStyle); // the Style Cartridge, fixed once Round 1 locks in
   const [black] = useState<BlackCard>(() => deck.drawBlack());
-  const [twist, setTwist] = useState<string | null>(null); // Round 2's prompt: Canon Panel 1's tailored continuation
-  const [round, setRound] = useState<1 | 2>(1);
+  const round = 1 as const;
   const [phase, setPhase] = useState<Phase>("slam");
-  const [hand, setHand] = useState<Card[]>(() => deck.dealHand());
+  const [hand] = useState<Card[]>(() => deck.dealHand());
   const [picked, setPicked] = useState<string | null>(null);
   const [bubble, setBubble] = useState("");
   const [left, setLeft] = useState(SPRINT);
   const [locked, setLocked] = useState(false);
   const [quip, setQuip] = useState({ text: "Fill the blank. Pick a card, or draw your own answer.", n: 0 });
-  const [results, setResults] = useState<RoundResult[]>([]);
   const [current, setCurrent] = useState<RoundResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [doodle, setDoodle] = useState<string | null>(null);
@@ -67,7 +64,6 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
   const pad = useRef<SketchPadHandle>(null);
   const [sent, setSent] = useState<Payload | null>(null);
   const advanced = useRef(false);
-  const usedIds = useRef<string[]>([]);
 
   useEffect(() => {
     music.use("sketch");
@@ -173,7 +169,7 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
       ideaSeq.current++;
       setThinking(false);
       sfx(user ? "stamp" : "slam");
-      pop(user ? "Locked. Sending both sketches to the press." : "Time! Pens down, ink up.");
+      pop(user ? "Locked. Writing and inking both 4-panel strips." : "Time! Pens down, ink up.");
       const sketch = pad.current?.exportPng() ?? null;
       setDoodle(sketch);
       const body: Payload = {
@@ -188,7 +184,6 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
         styleId,
       };
       setSent(body);
-      usedIds.current.push(...hand.map((c) => c.id));
       setTimeout(() => {
         setPhase("stage");
         void send(body);
@@ -220,24 +215,10 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [phase, locked]);
 
+  // SEE YOUR COMIC STRIP: publish the stored showdown to /comic/<id> and the gallery.
   const next = async () => {
     if (!current) return;
     sfx("select");
-    if (round === 1) {
-      setResults([current]);
-      // The server reads the same continuation from its stored Round 1 record; this copy is only for display.
-      setTwist(current.nextPrompt ?? NEXT_FALLBACK);
-      setRound(2);
-      setHand(deck.dealHand(usedIds.current));
-      setPicked(null);
-      setBubble("");
-      setDoodle(null);
-      setCurrent(null);
-      advanced.current = false;
-      setQuip((q) => ({ text: "Same characters, five seconds later. Fill the blank.", n: q.n + 1 }));
-      setPhase("twist");
-      return;
-    }
     setPublishing(true);
     try {
       const res = await fetch("/api/comic", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ matchId }) });
@@ -250,24 +231,21 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
     }
   };
 
-  const all = current ? [...results, current] : results;
-  const you = all.reduce((s, r) => s + Math.round(r.a.scores.total * r.multiplier), 0);
-  const rival = all.reduce((s, r) => s + Math.round(r.b.scores.total * r.multiplier), 0);
-  const canon = results[0] ? results[0][results[0].winner] : null;
+  const you = current?.a.scores.total ?? 0;
+  const rival = current?.b.scores.total ?? 0;
   const pickedCard = hand.find((c) => c.id === picked) ?? null;
-  const cardText = round === 1 ? black.text : (twist ?? "");
+  const cardText = black.text;
   const clockCls = left <= 10 ? " panic" : left <= 15 ? " warn" : "";
-  const building = phase === "slam" || phase === "twist" || phase === "pick" || phase === "draw";
-  const label = phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : phase === "draw" ? "DRAW IT!" : round === 2 ? "WHAT HAPPENS NEXT?" : "PICK YOUR PLAY";
+  const building = phase === "slam" || phase === "pick" || phase === "draw";
+  const label = phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : phase === "draw" ? "DRAW IT!" : "PICK YOUR PLAY";
+  const againQuery = new URLSearchParams({ ...(pack ? { pack: pack.slug } : {}), ...(styleId !== "modern" ? { style: styleId } : {}) }).toString();
+  const again = `/play${againQuery ? `?${againQuery}` : ""}`;
   const critic = (
     <div className="critic">
       <span className="badge"><i /><b>!?</b></span>
       <span className="say" key={quip.n} data-anim={quip.n ? "pop" : undefined}>{quip.text}</span>
     </div>
   );
-  const canonImg = (cls: string) =>
-    // eslint-disable-next-line @next/next/no-img-element
-    canon && <img className={cls} src={canon.imageUrl} alt={`Canon Panel 1${canon.bubble ? `: "${canon.bubble}"` : ""}`} />;
 
   return (
     <main className={`play on-${phase}`} style={{ "--cd-badge": BADGE } as React.CSSProperties}>
@@ -278,7 +256,7 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/brand/logo-comic-arena.png" alt="" />
         </Link>
-        <span className="round"><span className="rw">ROUND </span><span className="rs">R</span>{round}/2</span>
+        <span className="round"><span className="rw">4-PANEL </span><span className="rs">4P</span></span>
         <span className="phase inked">{label}</span>
         <span className="score" aria-label={`Score: you ${you}, rival ${rival}`}><b>YOU {you}</b><i>RIVAL {rival}</i></span>
         {phase === "draw" && (
@@ -293,22 +271,12 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
       </header>
 
       {phase === "slam" && <Slam kind="black" text={black.text} onDone={toPick} />}
-      {phase === "twist" && twist && <Slam kind="twist" text={twist} onDone={toPick} />}
 
       {building && (
         <section className="step pick" hidden={phase === "draw"} aria-label="Step 1: pick your play">
           <div className={`prompt-area r${round}`}>
-            {round === 2 && canon && (
-              <figure className="canon-thumb">
-                <NarratorBox text={panelCaption(canon, black.text)} />
-                <div className="pic">
-                  {canonImg("")}
-                  <figcaption><b>CANON</b> · PANEL 1</figcaption>
-                </div>
-              </figure>
-            )}
-            <div className={round === 1 ? "bcard" : "twistcard"}>
-              <span className="k">{round === 1 ? (pack ? `${pack.title.toUpperCase()} · ROUND 1` : "ISSUE #01 · ROUND 1 · BLACK CARD") : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
+            <div className="bcard">
+              <span className="k">{pack ? `${pack.title.toUpperCase()} · 4-PANEL COMIC` : "ISSUE #01 · MAKE A 4-PANEL COMIC!"}</span>
               <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
             </div>
           </div>
@@ -317,11 +285,11 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
             <div className={`hand-label${round === 1 ? " has-style" : ""}`}>
               <b>STEP 1<span className="tail"> · PICK YOUR PLAY</span></b>
               <span className="hint">{pickedCard ? "Slotted in. Tap it again to put it back." : "Tap a card to fill the blank. The clock starts when you draw."}</span>
-              {round === 1 && <StylePicker value={styleId} onChange={setStyleId} disabled={phase !== "pick"} />}
+              <StylePicker value={styleId} onChange={setStyleId} disabled={phase !== "pick"} />
             </div>
             <div className="cards">
               {hand.map((c, i) => (
-                <WhiteCard key={c.id} card={c} issue={(round - 1) * 3 + i + 1} active={picked === c.id} disabled={phase !== "pick"} onToggle={() => setPicked((p) => (p === c.id ? null : c.id))} />
+                <WhiteCard key={c.id} card={c} issue={i + 1} active={picked === c.id} disabled={phase !== "pick"} onToggle={() => setPicked((p) => (p === c.id ? null : c.id))} />
               ))}
             </div>
           </div>
@@ -335,40 +303,34 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
       {building && (
         <section className={`step draw${locked ? " is-locked" : ""}`} hidden={phase !== "draw"} aria-label="Step 2: draw and caption">
           <div className="strip">
-            {round === 2 && canonImg("mini")}
             <p className="joke">
-              <span className="k">{pickedCard ? "DRAW THIS:" : "FILL THE BLANK WITH YOUR DRAWING!"}</span>{" "}
+              <span className="k">{pickedCard ? "DRAW THE PANEL 4 PUNCHLINE!" : "FREESTYLE PANEL 4 PUNCHLINE!"}</span>{" "}
               <BlankText text={cardText} fill={pickedCard ? pickedCard.text : null} />
             </p>
             <button type="button" className="back" onClick={backToCards} disabled={locked}>← CARDS</button>
           </div>
           <div className="draw-grid">
             <aside className="ref">
-              {round === 2 && canon ? (
-                <>
-                  <div className="tab"><b>CANON</b> · PANEL 1</div>
-                  <div className="art">{canonImg("")}</div>
-                </>
-              ) : pickedCard ? (
-                <div className="inplay"><WhiteCard card={pickedCard} issue={(round - 1) * 3 + hand.indexOf(pickedCard) + 1} active disabled onToggle={() => {}} /></div>
+              {pickedCard ? (
+                <div className="inplay"><WhiteCard card={pickedCard} issue={hand.indexOf(pickedCard) + 1} active disabled onToggle={() => {}} /></div>
               ) : (
                 <div className="freestyle-badge"><b>FREESTYLE</b><span>Your own drawing fills the blank.</span></div>
               )}
               {critic}
               <div className="rival">
                 <i className="dot" />
-                <div><b>AI RIVAL</b><span>is picking a card and sketching something loud</span></div>
+                <div><b>AI RIVAL</b><span>is writing four panels of something loud</span></div>
               </div>
             </aside>
             <div className="padcol">
               <div className="pad">
                 <div className="rings" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
                 <div className="sheet">
-                  <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} />
+                  <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} hint="Draw the Panel 4 punchline! Rough stick figures work great." />
                   <div className="words">
                     <label className="field bubble">
                       <span>SPEECH BUBBLE</span>
-                      <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => { dropIdea(); setBubble(e.target.value); }} />
+                      <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: the Panel 4 line" onChange={(e) => { dropIdea(); setBubble(e.target.value); }} />
                       <em>{bubble.length}/70</em>
                       <button type="button" className={`idea${thinking ? " busy" : ""}`} onClick={getIdea} disabled={locked || thinking} aria-label="Suggest a speech bubble idea">
                         <span aria-hidden="true">✨</span> {thinking ? "…" : "IDEA"}
@@ -385,17 +347,18 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
 
       {phase === "stage" && (
         <Stage
-          key={round}
           round={round}
+          strip4
           doodle={doodle}
           bubble={sent?.bubble ?? ""}
           whiteCard={pickedCard?.text ?? null}
           result={current}
           error={error}
-          onRetry={() => { sfx("select"); if (current && round === 2) return void next(); if (sent) void send(sent); }}
+          onRetry={() => { sfx("select"); if (current) return void next(); if (sent) void send(sent); }}
           onNext={next}
           busyNext={publishing}
-          nextLabel={round === 1 ? "WHAT HAPPENS NEXT? →" : publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC STRIP →"}
+          nextLabel={publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC STRIP →"}
+          again={again}
         />
       )}
     </main>

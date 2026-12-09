@@ -3,49 +3,13 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { music, sfx, typeOut, type TypeJob } from "@/lib/client/audio";
+import { fitCaption, fitWidth, loadImg } from "@/lib/client/canvas";
 import type { ComicRecord, PanelResult } from "@/lib/types";
+import ComicStrip4 from "./ComicStrip4";
 import NarratorBox from "./NarratorBox";
 import SoundControls from "./SoundControls";
 import { StylePill } from "./StylePicker";
 import "./comic.css";
-
-const loadImg = (src: string) =>
-  new Promise<HTMLImageElement>((resolve, reject) => {
-    const i = new Image();
-    i.onload = () => resolve(i);
-    i.onerror = reject;
-    i.src = src;
-  });
-
-/** Draw a caption line as wrapped uppercase lines that fit `maxW`, shrinking the type until it fits `maxLines`. */
-function fitCaption(g: CanvasRenderingContext2D, text: string, font: (px: number) => string, maxW: number, maxLines: number, from: number, to: number) {
-  const words = text.toUpperCase().split(/\s+/).filter(Boolean);
-  let size = from;
-  let lines: string[] = [];
-  for (; size >= to; size -= 2) {
-    g.font = font(size);
-    lines = [];
-    let line = "";
-    for (const w of words) {
-      const next = line ? `${line} ${w}` : w;
-      if (line && g.measureText(next).width > maxW) {
-        lines.push(line);
-        line = w;
-      } else line = next;
-    }
-    if (line) lines.push(line);
-    if (lines.length <= maxLines) break;
-  }
-  return { size: Math.max(size, to), lines };
-}
-
-/** Shorten one line with an ellipsis until it fits `maxW` at the current font. */
-function fitWidth(g: CanvasRenderingContext2D, text: string, maxW: number) {
-  if (g.measureText(text).width <= maxW) return text;
-  let t = text;
-  while (t.length > 1 && g.measureText(`${t}…`).width > maxW) t = t.slice(0, -1);
-  return `${t.trimEnd()}…`;
-}
 
 type Beat = "narr" | "bubble";
 
@@ -64,11 +28,16 @@ function Panel({ p, n, on, beat, typed, cut }: { p: PanelResult; n: number; on?:
   );
 }
 
+/** The shareable comic page: a full 4-panel strip, or one of the older 2-panel strips exactly as before. */
+export default function ComicStrip({ comic }: { comic: ComicRecord }) {
+  return comic.format === "strip4" ? <ComicStrip4 comic={comic} /> : <ComicStrip2 comic={comic} />;
+}
+
 /**
  * The finished 2-panel comic, every panel topped by its yellow Narrator Caption Box: read-along playback
  * (narrator voice, then the speaker's blips), cut panels, share link, PNG download and rematch.
  */
-export default function ComicStrip({ comic }: { comic: ComicRecord }) {
+function ComicStrip2({ comic }: { comic: ComicRecord }) {
   const [playing, setPlaying] = useState(-1);
   const [beat, setBeat] = useState<Beat>("narr");
   const [peek, setPeek] = useState(false);

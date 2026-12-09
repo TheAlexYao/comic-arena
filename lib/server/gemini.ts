@@ -1,6 +1,7 @@
 import "server-only";
 
-// Gemini Nano Banana 3 renders each comic panel. The key stays server-side (Amplify secret GEMINI_API_KEY).
+// Gemini Nano Banana 3 renders every comic: single 4:3 panels for the older 2-panel strips, and one 1:1 2K 2x2
+// 4-panel strip per contender now. The key stays server-side (Amplify secret GEMINI_API_KEY).
 // GEMINI_IMAGE_MODEL overrides the model; GEMINI_IMAGE_FALLBACK_MODEL is tried once if the main model fails.
 
 const MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-nano-banana-3";
@@ -19,7 +20,11 @@ export interface RenderedPanel {
   ms: number;
 }
 
-async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: number): Promise<RenderedPanel> {
+type ImageConfig = { aspectRatio: string; imageSize: string };
+const PANEL: ImageConfig = { aspectRatio: "4:3", imageSize: "1K" };
+const STRIP: ImageConfig = { aspectRatio: "1:1", imageSize: "2K" };
+
+async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: number, imageConfig: ImageConfig): Promise<RenderedPanel> {
   const key = process.env.GEMINI_API_KEY;
   if (!key) throw new Error("GEMINI_API_KEY is not set");
   const started = Date.now();
@@ -39,7 +44,7 @@ async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: 
       ],
       generationConfig: {
         responseModalities: ["IMAGE", "TEXT"],
-        imageConfig: { aspectRatio: "4:3", imageSize: "1K" },
+        imageConfig,
         thinkingConfig: { thinkingBudget: 256 },
       },
     }),
@@ -53,11 +58,21 @@ async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: 
   return { type: part.inlineData.mimeType, body: Buffer.from(part.inlineData.data, "base64"), model, ms: Date.now() - started };
 }
 
-export async function renderPanel(prompt: string, refs: ImageRef[] = []): Promise<RenderedPanel> {
+async function render(prompt: string, refs: ImageRef[], config: ImageConfig, timeouts: [number, number]): Promise<RenderedPanel> {
   try {
-    return await call(MODEL, prompt, refs, 30_000);
+    return await call(MODEL, prompt, refs, timeouts[0], config);
   } catch (first) {
     console.warn("[gemini] primary model failed, trying fallback:", (first as Error).message);
-    return call(FALLBACK, prompt, refs, 12_000);
+    return call(FALLBACK, prompt, refs, timeouts[1], config);
   }
+}
+
+/** One single 4:3 panel (the older 2-panel strips, still used by rooms and arena matches started before 4-panel strips). */
+export function renderPanel(prompt: string, refs: ImageRef[] = []): Promise<RenderedPanel> {
+  return render(prompt, refs, PANEL, [30_000, 12_000]);
+}
+
+/** One whole 4-panel comic strip: a 1:1 2K 2x2 grid in a single image (about 11 seconds on the main model). */
+export function renderStrip(prompt: string, refs: ImageRef[] = []): Promise<RenderedPanel> {
+  return render(prompt, refs, STRIP, [34_000, 14_000]);
 }

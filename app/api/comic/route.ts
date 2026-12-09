@@ -20,6 +20,6 @@ export async function POST(req: Request) {
   if (!matchId || !QUICK_MATCH_ID.test(matchId)) return Response.json({ error: "Missing match id." }, { status: 400 });
   const existing = await getComic(matchId);
   const comic = existing ?? (await publishOnce(matchId));
-  if (!comic) return Response.json({ error: "Both rounds must finish before the comic can be published." }, { status: 409 });
+  if (!comic) return Response.json({ error: "The showdown must finish before the comic can be published." }, { status: 409 });
   return Response.json({ id: comic.id, url: `/comic/${comic.id}` });
 }

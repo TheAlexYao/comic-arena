@@ -20,11 +20,14 @@ import {
 import { sql, tx, type Db } from "@/lib/server/db";
 import { deckOf, packCards } from "@/lib/server/packs";
 import { recordCards } from "@/lib/server/stats";
-import type { Scores } from "@/lib/types";
+import type { Scores, StripFormat, StripScript } from "@/lib/types";
 
 // The 1V1 and Party Mode state machine, on public.rooms / room_players / room_submissions / room_votes.
 //
-//   lobby -> r1_draw -> r1_render -> (Party: r1_vote) -> r1_reveal -> r2_draw -> ... -> r2_reveal -> publishing -> done
+//   4-panel rooms (format strip4, every room created now):
+//     lobby -> r1_draw -> r1_render -> (Party: r1_vote) -> r1_reveal -> publishing -> done
+//   older 2-panel rooms (format strip2) still in flight:
+//     lobby -> r1_draw -> r1_render -> (Party: r1_vote) -> r1_reveal -> r2_draw -> ... -> r2_reveal -> publishing -> done
 //
 // Every change is a conditional update inside a transaction that holds the room row (`for update`), so two players
 // tapping at once, or a poll racing a tap, can never apply the same step twice. Time-based steps (the draw clock,
@@ -73,6 +76,7 @@ export interface RoomRow {
   press_attempts: number;
   style_id: StyleId;
   pack_id: string | null;
+  format: StripFormat;
   created_at: Date;
 }
 
@@ -110,7 +114,15 @@ export interface SubRow {
   votes: number;
   is_winner: boolean;
   auto: boolean;
+  strip_meta: StripMeta | null;
   submitted_at: Date;
+}
+
+/** A 4-panel contender's script, preview image and the Critic's sign-off (room_submissions.strip_meta). */
+export interface StripMeta {
+  script: StripScript;
+  thumbUrl?: string;
+  lastWord?: string;
 }
 
 interface VoteRow {
@@ -199,8 +211,8 @@ export async function createRoom(opts: { mode: RoomMode; name: string; quick?: b
     for (let attempt = 0; attempt < 10; attempt++) {
       const code = randomCode();
       const { rows: made } = await db.query<{ code: string }>(
-        `insert into public.rooms (code, match_id, mode, quick, host_token_hash, host_plays, bot_at, style_id, pack_id)
-         values ($1, $2, $3, $4, $5, $6, case when $4 then now() + make_interval(secs => $7) end, $8, $9)
+        `insert into public.rooms (code, match_id, mode, quick, host_token_hash, host_plays, bot_at, style_id, pack_id, format)
+         values ($1, $2, $3, $4, $5, $6, case when $4 then now() + make_interval(secs => $7) end, $8, $9, 'strip4')
          on conflict (code) do nothing returning code`,
         [code, `room-${code.toLowerCase()}-${randomTag()}`, opts.mode, Boolean(opts.quick), h, opts.mode === "1v1", QUICK_BOT_SECONDS, cleanStyle(opts.styleId), opts.packId ?? null],
       );
@@ -331,9 +343,9 @@ export async function revealRound(db: Db, room: RoomRow, round: 1 | 2, winner: S
   }
 }
 
-/** Leave the reveal: Round 1 opens Round 2; Round 2 hands over to the comic press. */
+/** Leave the reveal: a 4-panel room (or an older room's Round 2) hands over to the comic press; an older room's Round 1 opens Round 2. */
 async function closeReveal(db: Db, snap: Snapshot, round: 1 | 2): Promise<void> {
-  if (round === 1) return startRound(db, snap, 2);
+  if (round === 1 && snap.room.format !== "strip4") return startRound(db, snap, 2);
   await db.query("update public.rooms set status = 'publishing', lock_until = null, lock_token = null, press_attempts = 0, updated_at = now() where code = $1", [snap.room.code]);
 }
 
@@ -520,6 +532,7 @@ function panelView(snap: Snapshot, s: SubRow, letter: string, me: PlayerRow | nu
     bubble: s.bubble,
     whiteCard: fillOf(snap, s),
     mine: Boolean(me && s.player_id === me.id),
+    ...(s.strip_meta?.script ? { format: "strip4" as const, script: s.strip_meta.script, thumbUrl: s.strip_meta.thumbUrl ?? s.panel_url ?? "" } : {}),
   };
   if (!revealed) return base;
   return {
@@ -549,8 +562,9 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
   const black = room.black_card_id ? snap.deck.findBlack(room.black_card_id) : undefined;
   const now = Date.now();
   const roundOver = (r: 1 | 2) => (r === 1 ? round === 2 || (round === 1 && stage === "reveal") : stage === "reveal" || stage === "publishing" || stage === "done");
+  const strip4 = room.format === "strip4";
   const history = ([1, 2] as const)
-    .filter((r) => roundOver(r) && !(r === round && stage === "reveal"))
+    .filter((r) => roundOver(r) && !(r === round && stage === "reveal") && !(strip4 && r === 2))
     .map((r) => ({ round: r, card: roundCard(snap, r), roast: r === 1 ? room.r1_roast : room.r2_roast, panels: lettered(snap, r, me, true) }));
   const canonSub = round === 2 && room.r1_winner_submission_id ? snap.subs.find((x) => x.id === room.r1_winner_submission_id) : undefined;
   const voted = new Set(snap.votes.filter((v) => v.round === round).map((v) => v.voter_player_id));
@@ -560,8 +574,9 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
   return {
     code: room.code,
     mode: room.mode,
+    format: strip4 ? "strip4" : "strip2",
     status: room.status,
-    round,
+    round: strip4 && round ? 1 : round,
     serverNow: now,
     me: me ? { playerId: me.id, name: me.display_name, color: me.color } : null,
     isHost: who.isHost,
@@ -580,7 +595,7 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
       online: p.is_bot || now - p.last_seen_at.getTime() < 12_000,
     })),
     blackCard: black ? { id: black.id, text: black.text } : null,
-    twist: round === 2 ? (room.r1_next_prompt ?? NEXT_FALLBACK) : null,
+    twist: round === 2 && !strip4 ? (room.r1_next_prompt ?? NEXT_FALLBACK) : null,
     canon: canonSub ? panelView(snap, canonSub, "1", me, true) : null,
     handIds: me && stage === "draw" ? me.hand_ids : [],
     hand: me && stage === "draw" ? me.hand_ids.map((id) => snap.deck.findWhite(id)).filter((c) => c !== undefined) : [],
@@ -593,7 +608,7 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
     rendering: Boolean(room.lock_until && room.lock_until.getTime() > now),
     panels: round && (stage === "vote" || stage === "reveal") ? lettered(snap, round, me, stage === "reveal") : [],
     myVote: (me && round && snap.votes.find((v) => v.round === round && v.voter_player_id === me.id)?.submission_id) || null,
-    roast: round && stage === "reveal" ? (round === 1 ? room.r1_roast : room.r2_roast) : null,
+    roast: round && stage === "reveal" ? (round === 1 ? room.r1_roast : room.r2_roast) : strip4 && (stage === "publishing" || stage === "done") ? room.r1_roast : null,
     history,
     comicId: room.comic_id,
   };

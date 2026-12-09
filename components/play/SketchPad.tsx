@@ -30,7 +30,7 @@ const OUT_W = 800, OUT_H = 600;
  * The ring-bound warm-paper sketchpad. Strokes are stored in a fixed 800x600 space, so the drawing
  * survives resizes and exports at full size. Works with mouse, pen and touch (pointer events).
  */
-const SketchPad = forwardRef<SketchPadHandle, { locked: boolean; onStroke?: (n: number) => void }>(function SketchPad({ locked, onStroke }, ref) {
+const SketchPad = forwardRef<SketchPadHandle, { locked: boolean; onStroke?: (n: number) => void; hint?: string }>(function SketchPad({ locked, onStroke, hint = "Sketch the gag. Rough stick figures work great!" }, ref) {
   const cv = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const cur = useRef<Stroke | null>(null);
@@ -138,7 +138,7 @@ const SketchPad = forwardRef<SketchPadHandle, { locked: boolean; onStroke?: (n: 
     <div className="pad-work">
       <div className="paper">
         <canvas ref={cv} aria-label="Sketch pad: draw your gag" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
-        {count === 0 && <span className="hint">Sketch the gag. Rough stick figures work great!</span>}
+        {count === 0 && <span className="hint">{hint}</span>}
         <div className="lockstamp">LOCKED IN!</div>
       </div>
       <div className="tools">

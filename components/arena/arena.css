@@ -185,3 +185,27 @@
 @media (min-width: 769px) and (max-height: 900px) {
   .arena .apanel .fill { display: none; }
 }
+
+/* ---------- 4-panel battles: whole strips, tap to zoom ---------- */
+.arena .apanel.s4 { width: min(100%, calc(100dvh - 450px)); }
+.arena .apanel.s4 .pic { aspect-ratio: 1; }
+.arena .apanel.s4 .sthumb { position: absolute; inset: 0; height: 100%; }
+.arena .apanel.s4 .s4title { --s4t-size: clamp(11px, 1.1vw, 15px); }
+.arena .apanel.s4 .sidetag { z-index: 2; pointer-events: none; }
+.arena .apanel.s4 .canonlock, .arena .apanel.s4 .cut { z-index: 3; pointer-events: none; }
+.arena .finale.s4 .strip4s { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: end; width: min(100%, calc((100dvh - 330px) * 1.75)); }
+.arena .fstrip { margin: 0; display: flex; flex-direction: column; background: var(--taste-ink); border: 5px solid var(--taste-ink); border-radius: 6px; box-shadow: 0 0 0 3px var(--pc), 0 10px 0 rgba(10,4,20,.6); --narr-size: clamp(11px, 1.05vw, 14px); }
+.arena .fstrip.win { box-shadow: 0 0 0 6px var(--taste-sun), 0 10px 0 rgba(10,4,20,.6); transform: rotate(-.6deg); }
+.arena .fstrip.lose { filter: grayscale(.75) brightness(.75); transform: rotate(1deg); }
+.arena .fstrip .pic { position: relative; aspect-ratio: 1; overflow: hidden; }
+.arena .fstrip .sthumb { position: absolute; inset: 0; height: 100%; }
+.arena .fstrip .by { position: absolute; left: 8px; bottom: 8px; z-index: 2; padding: 4px 8px 3px; border-radius: 6px; background: rgba(26,14,44,.85); color: var(--pc); font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; pointer-events: none; }
+.arena .fstrip .cut { z-index: 3; pointer-events: none; }
+@media (min-width: 769px) {
+  .arena .apanel.s4 { width: min(100%, calc(100dvh - 400px)); }
+}
+@media (max-width: 768px) {
+  .arena .apanel.s4 { width: 100%; }
+  .arena .apanel.s4 .s4title { --s4t-size: 10px; }
+  .arena .finale.s4 .strip4s { grid-template-columns: 1fr; width: 100%; }
+}

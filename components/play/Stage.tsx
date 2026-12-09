@@ -7,8 +7,10 @@ import { BURST, reducedMotion } from "@/lib/client/shapes";
 import { panelCaption } from "@/lib/narrator";
 import type { PanelResult, RoundResult } from "@/lib/types";
 import NarratorBox from "../NarratorBox";
+import { StripThumb } from "../StripLightbox";
 
 const PRESS = ["INKING OUTLINES", "LAYING HALFTONES", "LETTERING SPEECH BUBBLES", "PRINTING BOTH PLATES"];
+const PRESS4 = ["WRITING FOUR PANELS", "INKING TWO 2K STRIPS", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type Beat = "drying" | "flipA" | "flipB" | "verdict" | "ko";
@@ -26,9 +28,19 @@ interface Props {
   busyNext?: boolean;
   names?: { a: string; b: string }; // 1V1: the two players' names (defaults to YOU and AI RIVAL)
   waiting?: string; // 1V1: shown instead of the NEXT button once this player is ready ("WAITING FOR ...")
+  strip4?: boolean; // a Full 4-Panel Comic Showdown: whole strips instead of single panels
+  again?: string; // where PLAY AGAIN goes (Quick Play)
 }
 
-function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] {
+function hypeLines(bubble: string, card: string | null, round: 1 | 2, strip4?: boolean): string[] {
+  if (strip4) {
+    return [
+      bubble ? `"${bubble}" as the Panel 4 punchline? The Rival just loosened its tie.` : "No words in Panel 4. A silent payoff. Bold, possibly reckless.",
+      card ? `${card}? Four panels of that. I need to sit down.` : "Freestyle. Your drawing is the payoff. Brave choice.",
+      "The Showrunner is writing panels 1 to 3 to set up your joke.",
+      "Lettering sixteen speech bubbles. Spellcheck is on. Allegedly.",
+    ];
+  }
   return [
     bubble ? `"${bubble}"? Bold opening. The Rival is already sweating ink.` : "A silent panel. Mysterious. Possibly a cry for help.",
     card ? `${card}? In this economy? I respect it.` : "Freestyle. Your drawing fills the blank. Brave, possibly reckless.",
@@ -37,7 +49,7 @@ function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] 
   ];
 }
 
-function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome }: {
+function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome, strip4 }: {
   p: PanelResult | null;
   name: string;
   caption: string;
@@ -50,6 +62,7 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
   scoring: boolean;
   mult: number;
   outcome: "win" | "lose" | null;
+  strip4?: boolean;
 }) {
   const [shown, setShown] = useState(0);
   const total = p ? Math.round(p.scores.total * mult) : 0;
@@ -67,12 +80,19 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
   }, [scoring, p, total]);
 
   const bars: [string, number, number][] = p
-    ? [
-        ["VISUAL GAG", p.scores.concept, 40],
-        ["COMEDY", p.scores.comedy, 35],
-        ["FIT", p.scores.wildcard, 25],
-      ]
+    ? strip4
+      ? [
+          ["STORY & ARC", p.scores.concept, 40],
+          ["COMEDY & PAYOFF", p.scores.comedy, 35],
+          ["VISUALS & FIT", p.scores.wildcard, 25],
+        ]
+      : [
+          ["VISUAL GAG", p.scores.concept, 40],
+          ["COMEDY", p.scores.comedy, 35],
+          ["FIT", p.scores.wildcard, 25],
+        ]
     : [];
+  const alt = `${cls === "a" ? "Your" : `${name}'s`} ${strip4 ? "4-panel strip" : "panel"}${p?.bubble ? `: "${p.bubble}"` : ""}`;
 
   return (
     <div className={`side ${cls}${flipped ? " flipped" : ""}${line !== null ? " said" : ""}${speaking ? " speaking" : ""}${outcome ? ` ${outcome}` : ""}`}>
@@ -85,19 +105,24 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
         <div className="inner">
           <div className="face back">{back}</div>
           <div className="face front">
+            {strip4 && <div className="s4title">{p?.script?.title ?? " "}</div>}
             <NarratorBox text={caption} />
             <div className="pic">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              {p && <img src={p.imageUrl} alt={`${cls === "a" ? "Your" : `${name}'s`} panel${p.bubble ? `: "${p.bubble}"` : ""}`} />}
+              {p && strip4 ? (
+                <StripThumb strip={p} alt={alt} badge={name} />
+              ) : (
+                // eslint-disable-next-line @next/next/no-img-element
+                p && <img src={p.imageUrl} alt={alt} />
+              )}
             </div>
           </div>
         </div>
         <div className="total" aria-label={`Total ${total}`}>{scoring ? shown : 0}</div>
-        {outcome && <div className={`stamp ${outcome}`}>{outcome === "win" ? "CANON LOCKED!" : "CUT!"}</div>}
+        {outcome && <div className={`stamp ${outcome}`}>{outcome === "win" ? (strip4 ? "WINNER!" : "CANON LOCKED!") : "CUT!"}</div>}
       </div>
       <div className="line">
         <span className="eq" aria-hidden="true"><i /><i /><i /></span>
-        <span className="lt">{line === null ? "" : p && !p.bubble ? "(no speech bubble)" : `“${line}”`}</span>
+        <span className="lt">{line === null ? "" : p && !p.bubble ? (strip4 ? "(silent payoff in Panel 4)" : "(no speech bubble)") : `${strip4 ? "PANEL 4: " : ""}“${line}”`}</span>
       </div>
       <div className="bars">
         {bars.map(([label, v, max], i) => (
@@ -122,9 +147,10 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
  * The ink-drying desk: plates drop while panels render, then each flips with a whoosh and its speech
  * bubble types out with blips, the Cat Critic types the roast, and the winner gets the knockout.
  */
-export default function Stage({ round, doodle, bubble, whiteCard, result, error, onRetry, onNext, nextLabel, busyNext, names = { a: "YOU", b: "AI RIVAL" }, waiting }: Props) {
+export default function Stage({ round, doodle, bubble, whiteCard, result, error, onRetry, onNext, nextLabel, busyNext, names = { a: "YOU", b: "AI RIVAL" }, waiting, strip4, again }: Props) {
+  const press = strip4 ? PRESS4 : PRESS;
   const [beat, setBeat] = useState<Beat>("drying");
-  const [press, setPress] = useState(0);
+  const [pressAt, setPress] = useState(0);
   const [quip, setQuip] = useState("");
   const [lines, setLines] = useState<{ a: string | null; b: string | null }>({ a: null, b: null });
   const [speaking, setSpeaking] = useState<"a" | "b" | "critic" | null>(null);
@@ -157,19 +183,19 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
   // While rendering: cycle the press ticker; the Critic types hype lines.
   useEffect(() => {
     if (result || error) return;
-    const hype = hypeLines(bubble, whiteCard, round);
+    const hype = hypeLines(bubble, whiteCard, round, strip4);
     const t1 = setTimeout(() => sfx("stamp"), 120);
     const t2 = setTimeout(() => sfx("stamp"), 820);
     const t0 = setTimeout(() => void critic(hype[0]), 60);
     let i = 0;
     const tick = setInterval(() => {
       i++;
-      setPress((p) => Math.min(PRESS.length - 1, p + 1));
+      setPress((p) => Math.min(press.length - 1, p + 1));
       void critic(hype[i % hype.length]);
     }, 3200);
     return () => { clearInterval(tick); clearTimeout(t0); clearTimeout(t1); clearTimeout(t2); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [result, error, bubble, whiteCard, round]);
+  }, [result, error, bubble, whiteCard, round, strip4]);
 
   useEffect(() => {
     if (!error) return;
@@ -188,11 +214,11 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
       if (minDry > 0) await wait(minDry);
       if (!alive) return;
       jobs.current.forEach((j) => j.finish());
-      setPress(PRESS.length - 1);
+      setPress(press.length - 1);
       const fast = reducedMotion();
       // Beat A
       setBeat("flipA"); sfx("flip");
-      critic("Lights up. Your panel first!", false);
+      critic(strip4 ? "Lights up. Your strip first! Tap it to zoom." : "Lights up. Your panel first!", false);
       await wait(fast ? 50 : 520);
       setSpeaking("a");
       await type(result.a.bubble, "player", (s) => setLines((l) => ({ ...l, a: s })));
@@ -250,7 +276,7 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
   );
 
   return (
-    <section className={`desk${scoring ? " scoring" : ""}${ko ? ` ko win-${winner}` : ""}${shake ? " shaking" : ""}`} style={{ "--cd-burst": BURST } as React.CSSProperties}>
+    <section className={`desk${strip4 ? " s4" : ""}${scoring ? " scoring" : ""}${ko ? ` ko win-${winner}` : ""}${shake ? " shaking" : ""}`} style={{ "--cd-burst": BURST } as React.CSSProperties}>
       <div className="grain" />
       <div className={`announcer${speaking === "critic" ? " talking" : ""}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -260,13 +286,13 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
         </div>
       </div>
       <div className="duel">
-        <Side p={result?.a ?? null} name={names.a} caption={caption(result?.a)} cls="a" plateLabel={`PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} />
-        <Side p={result?.b ?? null} name={names.b} caption={caption(result?.b)} cls="b" plateLabel={`PANEL ${round}B`} back={plateBack("PLATE B", null, names.b === "AI RIVAL" ? "RIVAL SKETCH" : "THEIR SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} />
+        <Side p={result?.a ?? null} name={names.a} caption={caption(result?.a)} cls="a" plateLabel={strip4 ? "4-PANEL STRIP" : `PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} strip4={strip4} />
+        <Side p={result?.b ?? null} name={names.b} caption={caption(result?.b)} cls="b" plateLabel={strip4 ? "4-PANEL STRIP" : `PANEL ${round}B`} back={plateBack("PLATE B", null, names.b === "AI RIVAL" ? "RIVAL SKETCH" : "THEIR SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} strip4={strip4} />
       </div>
       {!result && !error && (
         <div className="ticker">
-          <div className="now"><b>PRESS {press + 1} OF 4</b> · {PRESS[press]}</div>
-          <div className="segs">{PRESS.map((p, i) => <i key={p} className={i <= press ? "on" : ""} />)}</div>
+          <div className="now"><b>PRESS {pressAt + 1} OF 4</b> · {press[pressAt]}</div>
+          <div className="segs">{press.map((p, i) => <i key={p} className={i <= pressAt ? "on" : ""} />)}</div>
         </div>
       )}
       {error && (
@@ -277,8 +303,15 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
       )}
       {ready && (
         <div className="after">
-          <div className="verdict-line">{tie ? (names.b === "AI RIVAL" ? "DEAD HEAT! TIES GO TO THE HUMAN." : "DEAD HEAT!") : winner === "a" ? "YOUR PANEL IS CANON!" : names.b === "AI RIVAL" ? "THE RIVAL TAKES THE PAGE!" : `${names.b} TAKES THE PAGE!`}</div>
+          <div className="verdict-line">
+            {tie
+              ? names.b === "AI RIVAL" ? "DEAD HEAT! TIES GO TO THE HUMAN." : "DEAD HEAT!"
+              : strip4
+                ? winner === "a" ? "YOUR STRIP WINS!" : names.b === "AI RIVAL" ? "THE RIVAL'S STRIP WINS!" : `${names.b}'S STRIP WINS!`
+                : winner === "a" ? "YOUR PANEL IS CANON!" : names.b === "AI RIVAL" ? "THE RIVAL TAKES THE PAGE!" : `${names.b} TAKES THE PAGE!`}
+          </div>
           {waiting ? <div className="verdict-line wait">{waiting}</div> : <button type="button" className="gold next" onClick={onNext} disabled={busyNext}>{nextLabel}</button>}
+          {again && !busyNext && <a className="slabbtn dark again" href={again} onClick={() => sfx("select")}>PLAY AGAIN</a>}
         </div>
       )}
     </section>

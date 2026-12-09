@@ -8,7 +8,7 @@ const mono = JetBrains_Mono({ variable: "--font-mono", weight: ["500", "700"], s
 
 export const metadata: Metadata = {
   title: "Comic Arena",
-  description: "Draw a gag, pick a wildcard, and battle an AI Rival in a two-round comic showdown. Every panel is rendered live and judged by the Comic Critic.",
+  description: "Draw a gag, pick a wildcard, and battle an AI Rival in a full 4-panel comic strip showdown. Every strip is rendered live and judged by the Comic Critic.",
   openGraph: { title: "Comic Arena", description: "A two-round comic battle you draw yourself." },
 };
 

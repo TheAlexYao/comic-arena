@@ -7,6 +7,7 @@ import {
   ACTIVE_VIEWER_SECONDS,
   REVEAL_SECONDS,
   SHOWCASE_SECONDS,
+  STRIP_VOTE_SECONDS,
   VOTE_SECONDS,
   roundOfStatus,
   type ArenaMatchView,
@@ -17,14 +18,15 @@ import {
   type ArenaView,
   type Side,
 } from "@/lib/arena";
-import { judge, rivalMove } from "@/lib/server/comedy";
+import { judge, judgeStrips, rivalMove, writeRivalStrip } from "@/lib/server/comedy";
 import { lastWordFor, saveComic } from "@/lib/server/comics";
 import { sql, tx } from "@/lib/server/db";
-import { renderPanel, type ImageRef } from "@/lib/server/gemini";
+import { renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { deckOf, packCards } from "@/lib/server/packs";
-import { panelPrompt, panelStory } from "@/lib/server/prompts";
+import { fourPanelPrompt, panelPrompt, panelStory } from "@/lib/server/prompts";
 import { putMedia, readMediaUrl } from "@/lib/server/storage";
-import type { ComicRecord, PanelResult, Scores } from "@/lib/types";
+import { storeStrip } from "@/lib/server/strips";
+import type { ComicRecord, PanelResult, Scores, StripFormat } from "@/lib/types";
 
 // The Live AI vs. AI Spectator Arena on public.arena_matches / arena_votes / arena_viewers.
 //
@@ -68,6 +70,7 @@ interface MatchRow {
   lease_expires_at: Date | null;
   attempts: number;
   viewer_count: number;
+  format: StripFormat;
   created_at: Date;
   updated_at: Date;
 }
@@ -164,6 +167,7 @@ function panelView(p: ArenaPanel | null, showScore: boolean): ArenaPanelView | n
     fill: p.fill,
     bubble: p.bubble,
     narrator: p.narrator ?? null,
+    ...(p.script ? { script: p.script, thumbUrl: p.thumbUrl ?? p.imageUrl } : {}),
     ...(showScore && p.scores ? { criticScore: p.scores.total } : {}),
   };
 }
@@ -182,7 +186,7 @@ function matchView(m: MatchRow, votes: Record<1 | 2, { a: number; b: number }>):
     tieBreak: r1Locked && votes[1].a === votes[1].b,
     roast: r1Locked ? m.r1_roast : null,
   });
-  if (r1Locked && m.status !== "r1_reveal") {
+  if (r1Locked && m.status !== "r1_reveal" && m.format !== "strip4") {
     const r2Locked = Boolean(m.r2_winner);
     const card = roundCard(m, 2);
     const [a2, b2] = panelsOf(m, 2);
@@ -200,7 +204,8 @@ function matchView(m: MatchRow, votes: Record<1 | 2, { a: number; b: number }>):
   return {
     id: m.id,
     status: m.status,
-    round: roundOfStatus(m.status),
+    format: m.format === "strip4" ? "strip4" : "strip2",
+    round: m.format === "strip4" ? 1 : roundOfStatus(m.status),
     styleId: cleanStyle(m.style_id),
     packSlug: m.pack_slug,
     personaA: (isPersona(m.persona_a) ? m.persona_a : "hr_bot") as PersonaId,
@@ -368,8 +373,8 @@ async function tryStart(viewerHash: string, hadCookie: boolean): Promise<{ match
       if (g.last_status === "done" && g.since_end !== null && g.since_end < SHOWCASE_SECONDS) return { now: "cooldown" as const };
       const viewers = (await db.query<{ n: number }>("select count(distinct viewer_hash)::int as n from public.arena_viewers where last_seen_at > now() - make_interval(secs => $1)", [ACTIVE_VIEWER_SECONDS])).rows[0]?.n ?? 0;
       const { rows: [m] } = await db.query<MatchRow & { lease_token: string }>(
-        `insert into public.arena_matches (status, style_id, pack_slug, persona_a, persona_b, black_card, lease_token, lease_expires_at, attempts, viewer_count)
-         values ('r1_render', $1, $2, $3, $4, $5, gen_random_uuid()::text, now() + make_interval(secs => $6), 1, $7) returning *`,
+        `insert into public.arena_matches (status, style_id, pack_slug, persona_a, persona_b, black_card, lease_token, lease_expires_at, attempts, viewer_count, format)
+         values ('r1_render', $1, $2, $3, $4, $5, gen_random_uuid()::text, now() + make_interval(secs => $6), 1, $7, 'strip4') returning *`,
         [lineup.style, lineup.packSlug, lineup.a, lineup.b, lineup.card, LEASE_SECONDS, Math.max(1, viewers)],
       );
       return { match: m };
@@ -398,9 +403,14 @@ export async function planAdvance(viewerHash: string, hadCookie: boolean): Promi
         const leased = await takeLease(m);
         return leased ? { run: (started) => renderRound(leased, roundOfStatus(m.status), started) } : { now: "busy" };
       }
-      case "r1_vote":
+      case "r1_vote": {
         if (!past(m.phase_ends_at)) return { now: "wait" };
-        return { now: (await closeRound1(m.id)) ? "locked" : "busy" };
+        if (m.format !== "strip4") return { now: (await closeRound1(m.id)) ? "locked" : "busy" };
+        // A 4-panel battle is one round: the crowd's pick is published straight away.
+        if (!(await watching())) return { now: "no_viewers" };
+        const leased = await takeLease(m, { needPhaseOver: true });
+        return leased ? { run: () => publishStrips(leased) } : { now: "busy" };
+      }
       case "r1_reveal": {
         if (!past(m.phase_ends_at)) return { now: "wait" };
         if (!(await watching())) return { now: "no_viewers" };
@@ -425,6 +435,7 @@ export async function planAdvance(viewerHash: string, hadCookie: boolean): Promi
 
 /** Draw both personas' panels for `round` (in parallel), then one blind Critic pass for captions and scores. */
 async function renderRound(m: MatchRow & { lease_token: string }, round: 1 | 2, started: number): Promise<AdvanceResult> {
+  if (m.format === "strip4") return renderStrips(m, started);
   const token = m.lease_token;
   const status: ArenaStatus = round === 1 ? "r1_render" : "r2_render";
   try {
@@ -491,6 +502,139 @@ async function renderRound(m: MatchRow & { lease_token: string }, round: 1 | 2, 
     );
     console.info(`[arena] ${m.id} r${round} rendered in ${Date.now() - started}ms critic=${verdict.model ?? "canned"} saved=${done.length > 0}`);
     return done.length ? "rendered" : "busy";
+  } catch (e) {
+    await releaseLease(m.id, token);
+    throw e;
+  }
+}
+
+/** A 4-panel battle: both personas write and draw a whole strip in parallel, then one blind Critic pass over both. */
+async function renderStrips(m: MatchRow & { lease_token: string }, started: number): Promise<AdvanceResult> {
+  const token = m.lease_token;
+  try {
+    const deck = m.pack_slug ? deckOf(await packCards(m.pack_slug)) : CORE_DECK;
+    const card = m.black_card;
+    const handA = deck.dealHand();
+    const hands = { a: handA, b: deck.dealHand(handA.map((c) => c.id)) };
+    const draw = async (side: Side, have: ArenaPanel | null): Promise<{ panel: ArenaPanel; image: ImageRef } | null> => {
+      try {
+        if (have?.script) {
+          const image = await readMediaUrl(have.thumbUrl ?? have.imageUrl);
+          if (image) return { panel: have, image };
+        }
+        const persona = personaOf(side === "a" ? m.persona_a : m.persona_b);
+        const strip = await writeRivalStrip({ card, hand: hands[side], persona, freestyleOdds: 0.35 });
+        const img = await renderStrip(fourPanelPrompt({ script: strip.script, styleId: m.style_id, hasSketch: false }));
+        const stored = await storeStrip(`panels/${mediaBase(m)}/r1-${side}-${crypto.randomUUID().slice(0, 8)}`, img);
+        const panel: ArenaPanel = {
+          imageUrl: stored.imageUrl,
+          thumbUrl: stored.thumbUrl,
+          fill: strip.fill,
+          cardId: strip.card?.id ?? null,
+          bubble: strip.script.panels[3].dialogue,
+          gag: "",
+          narrator: strip.script.narrator,
+          script: strip.script,
+          model: img.model,
+        };
+        // Keep a finished strip at once, so a retry after a timeout only redraws what is missing.
+        const saved = await sql(`update public.arena_matches set r1_panel_${side} = $2::jsonb, updated_at = now() where id = $1 and lease_token = $3 returning id`, [m.id, JSON.stringify(panel), token]);
+        return saved.length ? { panel, image: stored.preview } : null;
+      } catch (e) {
+        console.error(`[arena] ${m.id} strip ${side} failed: ${(e as Error).message}`);
+        return null;
+      }
+    };
+    const [A, B] = await Promise.all([draw("a", m.r1_panel_a), draw("b", m.r1_panel_b)]);
+    if (!A || !B) {
+      await releaseLease(m.id, token);
+      return "failed";
+    }
+    const verdict = await judgeStrips({
+      card,
+      entries: [A, B].map((x) => ({ image: x.image, fill: x.panel.cardId ? x.panel.fill : null, bubble: x.panel.bubble, title: x.panel.script?.title ?? "" })),
+      crowd: false,
+      deadlineMs: BUDGET_MS - (Date.now() - started),
+    });
+    const finish = (p: ArenaPanel, i: 0 | 1): ArenaPanel => ({ ...p, scores: verdict.scores[i], lastWord: verdict.lastWords[i] });
+    const done = await sql(
+      `update public.arena_matches set r1_panel_a = $2::jsonb, r1_panel_b = $3::jsonb, r1_roast = $4, status = 'r1_vote',
+         phase_ends_at = now() + make_interval(secs => $5), lease_token = null, lease_expires_at = null, attempts = 0, updated_at = now()
+       where id = $1 and lease_token = $6 and status = 'r1_render' returning id`,
+      [m.id, JSON.stringify(finish(A.panel, 0)), JSON.stringify(finish(B.panel, 1)), verdict.roast, STRIP_VOTE_SECONDS, token],
+    );
+    console.info(`[arena] ${m.id} strip4 rendered in ${Date.now() - started}ms critic=${verdict.model ?? "canned"} saved=${done.length > 0}`);
+    return done.length ? "rendered" : "busy";
+  } catch (e) {
+    await releaseLease(m.id, token);
+    throw e;
+  }
+}
+
+/** Close a 4-panel battle's vote and publish the crowd's strip to S3 and the gallery (the Critic's sign-off is already written). */
+async function publishStrips(m: MatchRow & { lease_token: string }): Promise<AdvanceResult> {
+  const token = m.lease_token;
+  try {
+    // Taking the lease was an UPDATE on the match row, so every vote in flight has committed: this count is final.
+    const votes = await tally(m.id);
+    const { winner, tieBreak } = crowdWinner(votes[1], m.r1_panel_a, m.r1_panel_b);
+    const zero: Scores = { concept: 0, comedy: 0, wildcard: 0, bonus: 0, total: 0 };
+    const toPanel = (side: Side): PanelResult => {
+      const p = side === "a" ? m.r1_panel_a : m.r1_panel_b;
+      return {
+        side,
+        who: personaOf(side === "a" ? m.persona_a : m.persona_b).name,
+        imageUrl: p?.imageUrl ?? "",
+        format: "strip4",
+        ...(p?.thumbUrl ? { thumbUrl: p.thumbUrl } : {}),
+        ...(p?.script ? { script: p.script } : {}),
+        bubble: p?.bubble ?? "",
+        whiteCard: p?.fill ?? null,
+        narrator: p?.narrator ?? p?.script?.narrator ?? narratorFallback(m.black_card, p?.fill ?? null),
+        scores: p?.scores ?? zero,
+      };
+    };
+    const canon = toPanel(winner);
+    if (!canon.imageUrl || !canon.script) throw new Error("the winning strip is missing");
+    const A = personaOf(m.persona_a);
+    const B = personaOf(m.persona_b);
+    const podium = [
+      { name: A.name, color: A.color, score: votes[1].a },
+      { name: B.name, color: B.color, score: votes[1].b },
+    ].sort((x, y) => y.score - x.score);
+    const champ = personaOf(winner === "a" ? m.persona_a : m.persona_b).name;
+    const comic: ComicRecord = {
+      id: comicIdOf(m),
+      createdAt: new Date().toISOString(),
+      format: "strip4",
+      title: canon.script.title,
+      blackCard: m.black_card,
+      twistCard: "",
+      canon: [canon],
+      cut: [toPanel(winner === "a" ? "b" : "a")],
+      roasts: [m.r1_roast ?? ""],
+      lastWord: (winner === "a" ? m.r1_panel_a : m.r1_panel_b)?.lastWord,
+      finalScore: { you: podium[0].score, rival: podium[1].score },
+      champion: "tie",
+      mode: "arena",
+      winnerLabel: tieBreak ? `${champ} WINS ON THE CRITIC'S TIEBREAK!` : `${champ} WINS THE CROWD!`,
+      podium,
+      styleId: cleanStyle(m.style_id),
+      packSlug: m.pack_slug,
+    };
+    const [still] = await sql("select 1 from public.arena_matches where id = $1 and lease_token = $2", [m.id, token]);
+    if (!still) return "busy";
+    const stored = await saveComic(comic, true);
+    // Write-once adopts whatever is already stored under this id; only an AI Arena strip may stand for this match.
+    if (stored.mode !== "arena") throw new Error(`comic ${stored.id} is stored but is not an AI Arena strip`);
+    const moved = await sql(
+      `update public.arena_matches set status = 'done', r1_winner = $2, comic_id = $3, phase_ends_at = now() + make_interval(secs => $4),
+         lease_token = null, lease_expires_at = null, attempts = 0, updated_at = now()
+       where id = $1 and lease_token = $5 and status = 'r1_vote' returning id`,
+      [m.id, winner, stored.id, SHOWCASE_SECONDS, token],
+    );
+    console.info(`[arena] ${m.id} published strip4 ${stored.id} votes ${votes[1].a}-${votes[1].b}`);
+    return moved.length ? "published" : "busy";
   } catch (e) {
     await releaseLease(m.id, token);
     throw e;

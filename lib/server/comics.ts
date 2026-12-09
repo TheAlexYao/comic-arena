@@ -5,7 +5,7 @@ import { stripClosing } from "@/lib/server/comedy";
 import { hasDb, sql } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
 import { getJson, putJson, putJsonOnce, readMediaUrl } from "@/lib/server/storage";
-import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult } from "@/lib/types";
+import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult, StripFormat } from "@/lib/types";
 
 export const COMIC_ID = /^[a-z0-9-]{8,40}$/;
 /** Quick Play match ids: any comic id except the room-... and arena-... names those modes publish under. */
@@ -42,22 +42,28 @@ export async function saveComic(input: ComicRecord, strict = false): Promise<Com
     await putJson(`comics/${comic.id}.json`, comic);
   }
   if (!hasDb()) return comic;
+  // A 4-panel row keeps the 1024px preview in panel1_url (what gallery cards show) and the 2K strip in panel2_url and strip_url.
+  const strip4 = comic.format === "strip4" ? comic.canon[0] : null;
   try {
     await sql(
-      `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast, style_id, pack_id)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (select id from public.custom_packs where slug = $11)) on conflict (id) do nothing`,
+      `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast, style_id, pack_id, format, strip_url, strip_title, panels_meta)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (select id from public.custom_packs where slug = $11), $12, $13, $14, $15::jsonb) on conflict (id) do nothing`,
       [
         comic.id,
         comic.mode ?? "quick",
         comic.blackCard,
-        comic.canon[0].imageUrl,
-        comic.canon[1].imageUrl,
+        strip4 ? (strip4.thumbUrl ?? strip4.imageUrl) : comic.canon[0].imageUrl,
+        strip4 ? strip4.imageUrl : comic.canon[1].imageUrl,
         comic.canon[0].narrator,
-        comic.canon[1].narrator,
+        strip4 ? "" : comic.canon[1].narrator,
         comic.winnerLabel ?? (comic.champion === "you" ? "PLAYER WINS" : comic.champion === "rival" ? "AI RIVAL WINS" : "DEAD HEAT"),
         comic.lastWord ?? comic.roasts[comic.roasts.length - 1] ?? "",
         cleanStyle(comic.styleId),
         comic.packSlug ?? null,
+        strip4 ? "strip4" : "strip2",
+        strip4?.imageUrl ?? null,
+        strip4 ? (comic.title ?? strip4.script?.title ?? null) : null,
+        strip4?.script ? JSON.stringify(strip4.script.panels) : null,
       ],
     );
   } catch (e) {
@@ -67,9 +73,37 @@ export async function saveComic(input: ComicRecord, strict = false): Promise<Com
   return comic;
 }
 
-/** Build the shareable 2-panel strip from the two stored Quick Play round results and publish it. */
+/** Ribbon text for a 4-panel showdown. */
+export const strip4Label = (name: string, mode: ComicMode) => (mode === "party" ? `${name} IS THE PARTY CHAMPION!` : `${name} WINS!`);
+
+/** Build and publish the shareable comic from the stored Quick Play result(s): one 4-panel round, or the two rounds of an older 2-panel match. */
 export async function publishComic(matchId: string): Promise<ComicRecord | null> {
   const [r1, r2] = await Promise.all([getJson<RoundResult>(`rounds/${matchId}/r1.json`), getJson<RoundResult>(`rounds/${matchId}/r2.json`)]);
+  if (r1?.format === "strip4") {
+    // The Critic already wrote each strip's sign-off while judging, so publishing makes no AI call.
+    const win = r1[r1.winner];
+    const lose = r1.winner === "a" ? r1.b : r1.a;
+    const comic: ComicRecord = {
+      id: matchId,
+      createdAt: new Date().toISOString(),
+      format: "strip4",
+      title: win.script?.title,
+      blackCard: r1.blackCard,
+      twistCard: "",
+      canon: [win],
+      cut: [lose],
+      roasts: [r1.roast],
+      lastWord: r1.lastWords?.[r1.winner === "a" ? 0 : 1],
+      finalScore: { you: r1.a.scores.total, rival: r1.b.scores.total },
+      champion: r1.winner === "a" ? "you" : "rival",
+      winnerLabel: r1.winner === "a" ? "YOUR STRIP WINS!" : "AI RIVAL WINS!",
+      mode: "quick",
+      styleId: cleanStyle(r1.styleId),
+      packSlug: r1.packSlug ?? null,
+    };
+    await saveComic(comic);
+    return comic;
+  }
   if (!r1 || !r2) return null;
   const lose = (r: RoundResult) => captioned(r.winner === "a" ? r.b : r.a, r.round === 1 ? r.blackCard : r.twistCard);
   const canon = [captioned(r1[r1.winner], r1.blackCard), captioned(r2[r2.winner], r2.twistCard)];
@@ -120,6 +154,8 @@ export async function recentComics(limit = 24): Promise<GalleryComic[]> {
     winner_label: string;
     roast: string;
     style_id: StyleId;
+    format: StripFormat | null;
+    strip_title: string | null;
     created_at: Date;
   }>("select * from public.published_comics order by created_at desc limit $1", [limit]);
   return rows.map((r) => ({
@@ -134,5 +170,7 @@ export async function recentComics(limit = 24): Promise<GalleryComic[]> {
     roast: r.roast,
     createdAt: r.created_at.toISOString(),
     styleId: cleanStyle(r.style_id),
+    format: r.format === "strip4" ? "strip4" : "strip2",
+    stripTitle: r.strip_title ?? null,
   }));
 }

@@ -29,12 +29,14 @@ export async function POST(req: Request) {
   let card: string;
   let panelOne: string | null = null;
   let deck = CORE_DECK;
+  let strip4 = true; // Quick Play and every new room write a Panel 4 punchline; older 2-panel rooms keep the panel line
   if (typeof body.roomCode === "string") {
     // 1V1 and Party Mode: both rounds' lines live on the room row.
     if (!ROOM_CODE.test(body.roomCode) || !hasDb()) return bad("Unknown room.");
     const snap = await loadRoom(body.roomCode);
     if (!snap) return bad("Unknown room.", 404);
     deck = snap.deck;
+    strip4 = snap.room.format === "strip4";
     card = roundCard(snap, round);
     if (!card) return bad("This room has no card yet.", 409);
     if (round === 2) {
@@ -52,7 +54,8 @@ export async function POST(req: Request) {
     if (!black) return bad("Unknown Black Card.");
     card = black.text;
   } else {
-    // Round 2's line was written by the Critic and stored with Round 1, so it is read from there, never sent.
+    // An older 2-panel match's Round 2: its line was written by the Critic and stored with Round 1, never sent.
+    strip4 = false;
     const matchId = typeof body.matchId === "string" ? body.matchId : "";
     if (!MATCH_ID.test(matchId)) return bad("Missing match id.");
     const r1 = await getJson<RoundResult>(`rounds/${matchId}/r1.json`);
@@ -73,7 +76,7 @@ export async function POST(req: Request) {
   if (!budget.ok) return tooMany(budget, "The idea department is on a smoke break. Write your own for now.");
 
   const t0 = Date.now();
-  const idea = await suggestBubble({ card, fill: white?.text ?? null, panelOne });
+  const idea = await suggestBubble({ card, fill: white?.text ?? null, panelOne, strip4 });
   console.info(`[idea] r${round} ${Date.now() - t0}ms model=${idea.model ?? "canned"}`);
   return Response.json({ bubble: idea.bubble }, { headers: { "x-ideas-remaining": String(budget.remaining), "x-comedy-model": idea.model ?? "canned" } });
 }

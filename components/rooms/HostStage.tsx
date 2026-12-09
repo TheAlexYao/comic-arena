@@ -10,14 +10,17 @@ import BlankText from "../BlankText";
 import NarratorBox from "../NarratorBox";
 import SoundControls from "../SoundControls";
 import { StylePill } from "../StylePicker";
+import { StripThumb } from "../StripLightbox";
 import QrCode from "./QrCode";
 import "./rooms.css";
 
 // The Party Mode TV Host Stage, built for a 16:9 screen: giant room code + scannable QR in the lobby, the Black
-// Card and a draining clock while phones draw, the press desk while panels render, anonymous lettered panels while
-// friends vote, then names, vote bars, the Critic's crowd line and CANON LOCKED! on the winner.
+// Card and a draining clock while phones draw, the press desk while strips render, anonymous lettered 4-panel strips
+// (STRIP A, STRIP B...) while friends vote (click any one to spotlight it full-screen), then names, vote bars, the
+// Critic's crowd line and the WINNER! stamp, and finally the Party Champion podium.
 
 const PRESS = ["INKING OUTLINES", "LAYING HALFTONES", "LETTERING SPEECH BUBBLES", "PRINTING EVERY PLATE"];
+const PRESS4 = ["WRITING EVERY STRIP", "INKING 2K PAGES", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
 
 function Badge({ p, tag }: { p: RoomPlayerView; tag?: string | null }) {
   return (
@@ -38,21 +41,30 @@ function Pie({ left, total }: { left: number; total: number }) {
   );
 }
 
-function Panels({ panels, reveal, maxVotes }: { panels: RoomPanelView[]; reveal: boolean; maxVotes: number }) {
+function Panels({ panels, reveal, maxVotes, strip4 }: { panels: RoomPanelView[]; reveal: boolean; maxVotes: number; strip4?: boolean }) {
   const n = panels.length;
-  const cols = n <= 4 ? Math.max(n, 2) : 3;
+  const cols = strip4 ? (n <= 3 ? Math.max(n, 2) : n === 4 ? 4 : 3) : n <= 4 ? Math.max(n, 2) : 3;
   const rows = Math.ceil(n / cols);
   return (
-    <div className="tvpanels" style={{ "--cols": cols, "--rows": rows, "--cd-burst": BURST } as React.CSSProperties}>
+    <div className={`tvpanels${strip4 ? " s4" : ""}`} style={{ "--cols": cols, "--rows": rows, "--cd-burst": BURST } as React.CSSProperties}>
       {panels.map((p) => (
         <figure key={p.id} className={`tvpanel${reveal && p.isWinner ? " win" : ""}${reveal && !p.isWinner ? " lose" : ""}`}>
           {reveal && p.isWinner && <div className="burst" aria-hidden="true"><i className="b0" /><i className="b1" /><i className="b2" /></div>}
           <div className="frame">
-            <NarratorBox text={p.narrator} />
+            {strip4 && <div className="s4title"><b>STRIP {p.letter}</b> {p.script?.title ?? ""}</div>}
+            {!strip4 && <NarratorBox text={p.narrator} />}
             <div className="pic">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={p.imageUrl} alt={`Panel ${p.letter}${p.bubble ? `: "${p.bubble}"` : ""}`} />
-              <b className="letter">{p.letter}</b>
+              {strip4 ? (
+                <StripThumb strip={p} alt={`Strip ${p.letter}${p.script ? `: ${p.script.title}` : ""}`} badge={reveal && p.name ? `STRIP ${p.letter} · ${p.name}` : `STRIP ${p.letter}`}>
+                  <b className="letter">{p.letter}</b>
+                </StripThumb>
+              ) : (
+                <>
+                  {/* eslint-disable-next-line @next/next/no-img-element */}
+                  <img src={p.imageUrl} alt={`Panel ${p.letter}${p.bubble ? `: "${p.bubble}"` : ""}`} />
+                  <b className="letter">{p.letter}</b>
+                </>
+              )}
             </div>
           </div>
           {reveal && (
@@ -62,7 +74,7 @@ function Panels({ panels, reveal, maxVotes }: { panels: RoomPanelView[]; reveal:
               <b className="votes">{p.votes ?? 0}</b>
             </figcaption>
           )}
-          {reveal && p.isWinner && <div className="canonstamp">CANON LOCKED!</div>}
+          {reveal && p.isWinner && <div className="canonstamp">{strip4 ? "WINNER!" : "CANON LOCKED!"}</div>}
         </figure>
       ))}
     </div>
@@ -75,12 +87,14 @@ export default function HostStage({ code }: { code: string }) {
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
   const [critic, setCritic] = useState("");
-  const [press, setPress] = useState(0);
+  const [pressAt, setPress] = useState(0);
   const counts = useRef({ players: 0, locked: 0, voted: 0 });
   const said = useRef("");
 
   const stage = view ? stageOf(view.status) : null;
   const round = view?.round ?? 1;
+  const strip4 = view?.format === "strip4";
+  const press = strip4 ? PRESS4 : PRESS;
   const drawLeft = Math.min(DRAW_SECONDS, useCountdown(stage === "draw" ? (view?.roundDeadline ?? null) : null, now));
   const voteLeft = useCountdown(stage === "vote" || stage === "reveal" ? (view?.voteDeadline ?? null) : null, now);
 
@@ -107,7 +121,7 @@ export default function HostStage({ code }: { code: string }) {
   // The press desk ticker while panels render.
   useEffect(() => {
     if (stage !== "render") return;
-    const id = setInterval(() => setPress((p) => Math.min(PRESS.length - 1, p + 1)), 4_000);
+    const id = setInterval(() => setPress((p) => Math.min(PRESS4.length - 1, p + 1)), 4_000);
     return () => {
       clearInterval(id);
       setPress(0);
@@ -203,7 +217,7 @@ export default function HostStage({ code }: { code: string }) {
             </figure>
           )}
           <div className={round === 1 ? "tvblack" : "tvtwist"}>
-            <span className="k">{round === 1 ? "ROUND 1 · BLACK CARD" : "PANEL 2 · WHAT HAPPENS NEXT? · 1.5X FINALE"}</span>
+            <span className="k">{strip4 ? "ISSUE #01 · MAKE A 4-PANEL COMIC! · DRAW THE PANEL 4 PUNCHLINE" : round === 1 ? "ROUND 1 · BLACK CARD" : "PANEL 2 · WHAT HAPPENS NEXT? · 1.5X FINALE"}</span>
             <p><BlankText text={card} /></p>
           </div>
           <Pie left={drawLeft} total={DRAW_SECONDS} />
@@ -215,16 +229,16 @@ export default function HostStage({ code }: { code: string }) {
     body = (
       <div className="tvpress">
         <h1 className="inked">STOP THE PRESSES!</h1>
-        <p className="sub">Every panel is inking on Nano Banana 3 at once.</p>
+        <p className="sub">{strip4 ? "Every 4-panel strip is inking on Nano Banana 3 at once, in 2K." : "Every panel is inking on Nano Banana 3 at once."}</p>
         <div className="plates">
           {view.players.map((p, i) => (
             <div key={p.id} className="plate" style={{ "--pc": p.color, "--i": i } as React.CSSProperties}>
               <span className="tone" />
-              <b>PLATE {String.fromCharCode(65 + i)}</b>
+              <b>{strip4 ? "STRIP" : "PLATE"} {String.fromCharCode(65 + i)}</b>
             </div>
           ))}
         </div>
-        <div className="ticker"><b>PRESS {press + 1} OF 4</b> · {PRESS[press]}<div className="segs">{PRESS.map((s, i) => <i key={s} className={i <= press ? "on" : ""} />)}</div></div>
+        <div className="ticker"><b>PRESS {pressAt + 1} OF 4</b> · {press[pressAt]}<div className="segs">{press.map((s, i) => <i key={s} className={i <= pressAt ? "on" : ""} />)}</div></div>
       </div>
     );
   } else if (stage === "vote" || stage === "reveal") {
@@ -232,15 +246,15 @@ export default function HostStage({ code }: { code: string }) {
     body = (
       <div className={`tvvote${reveal ? " reveal" : ""}`}>
         <div className="tvhead">
-          <h1 className="inked">{reveal ? (win ? `${win.name} TAKES THE PAGE!` : "THE VOTES ARE IN!") : "VOTE ON YOUR PHONE: FUNNIEST PANEL?"}</h1>
+          <h1 className="inked">{reveal ? (win ? (strip4 ? `${win.name}'S STRIP WINS!` : `${win.name} TAKES THE PAGE!`) : "THE VOTES ARE IN!") : strip4 ? "VOTE ON YOUR PHONE: FUNNIEST STRIP?" : "VOTE ON YOUR PHONE: FUNNIEST PANEL?"}</h1>
           {!reveal && <Pie left={voteLeft} total={VOTE_SECONDS} />}
           {reveal && (
             <button type="button" className="gold next" disabled={busy} onClick={() => void act({ type: "next" })}>
-              {round === 1 ? "ROUND 2 →" : "PRINT THE COMIC →"} <small>{Math.ceil(voteLeft)}</small>
+              {round === 1 && !strip4 ? "ROUND 2 →" : "PRINT THE COMIC →"} <small>{Math.ceil(voteLeft)}</small>
             </button>
           )}
         </div>
-        <Panels panels={view.panels} reveal={reveal} maxVotes={maxVotes} />
+        <Panels panels={view.panels} reveal={reveal} maxVotes={maxVotes} strip4={strip4} />
         <div className="tvfoot">
           {reveal ? (
             <div className="tvcritic">
@@ -293,7 +307,7 @@ export default function HostStage({ code }: { code: string }) {
           <img src="/assets/brand/logo-comic-arena.png" alt="" />
         </Link>
         <span className="pill">ROOM <b>{code}</b></span>
-        {stage !== "lobby" && <span className="pill">ROUND {round}/2</span>}
+        {stage !== "lobby" && <span className="pill">{strip4 ? "4-PANEL SHOWDOWN" : `ROUND ${round}/2`}</span>}
         {view?.styleId && <StylePill styleId={view.styleId} />}
         {view?.pack && <span className="pill dim">PACK: {view.pack.title.toUpperCase()}</span>}
         {stage !== "lobby" && <span className="pill dim">JOIN: {origin.replace(/^https?:\/\//, "")}/join</span>}

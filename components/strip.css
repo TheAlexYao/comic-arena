@@ -1,0 +1,38 @@
+/* 4-panel strips: the tap-to-zoom preview button and the full-screen lightbox. */
+.sthumb { position: relative; display: block; width: 100%; aspect-ratio: 1; padding: 0; margin: 0; overflow: hidden; border: 0; background: var(--taste-ink); cursor: zoom-in; }
+.sthumb img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
+.sthumb .zoomchip { position: absolute; right: 8px; top: 8px; z-index: 2; padding: 5px 8px 4px; border-radius: 8px; background: rgba(26,14,44,.86); color: var(--taste-sun); border: 2px solid var(--taste-sun); font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; opacity: .9; transition: transform 160ms var(--taste-pop), opacity 160ms; pointer-events: none; }
+.sthumb:hover .zoomchip, .sthumb:focus-visible .zoomchip { transform: scale(1.08); opacity: 1; }
+.sthumb:focus-visible { outline: 3px solid var(--taste-cyan); outline-offset: -3px; }
+
+.lbx { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 12px; background: rgba(10,4,20,.88); animation: lbx-in 180ms ease-out; }
+@keyframes lbx-in { from { opacity: 0; } }
+.lbx-box { --side: min(calc(100vw - 24px), calc(100dvh - 210px), 1100px); width: var(--side); display: flex; flex-direction: column; gap: 10px; color: var(--taste-white); }
+.lbx-top { display: flex; align-items: center; gap: 10px; }
+.lbx-badge { padding: 6px 12px 4px; background: var(--taste-sun); color: var(--taste-ink); border: 3px solid var(--taste-ink); border-radius: 8px; font: 400 18px/1 var(--taste-display); letter-spacing: .05em; transform: rotate(-2deg); }
+.lbx-hint { font: 700 10px/1 var(--taste-mono); letter-spacing: .12em; color: rgba(255,253,245,.7); }
+.lbx-x { margin-left: auto; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 50%; background: var(--taste-white); color: var(--taste-ink); border: 3px solid var(--taste-ink); font: 700 20px/1 var(--taste-sans); box-shadow: 0 4px 0 var(--taste-ink); }
+.lbx-view { position: relative; width: var(--side); aspect-ratio: 1; overflow: hidden; border: 4px solid var(--taste-white); border-radius: 6px; background: #fff; cursor: zoom-in; touch-action: manipulation; }
+.lbx-view img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block; transition: transform 650ms var(--taste-ease), transform-origin 650ms var(--taste-ease); user-select: none; }
+.lbx-cap { display: flex; align-items: baseline; gap: 10px; min-height: 44px; padding: 8px 14px; background: var(--taste-white); color: var(--taste-ink); border: 3px solid var(--taste-ink); border-radius: 14px; box-shadow: 0 4px 0 #0c0518; }
+.lbx-cap b { flex: none; font: 700 11px/16px var(--taste-mono); letter-spacing: .1em; color: var(--taste-pink); }
+.lbx-cap span { font: 600 15px/20px var(--taste-sans); }
+.lbx-steps { display: flex; gap: 8px; justify-content: center; }
+.lbx-steps button { min-width: 48px; height: 44px; padding: 0 12px; border-radius: 12px; background: var(--taste-ink); color: var(--taste-white); border: 3px solid rgba(255,253,245,.5); font: 400 20px/1 var(--taste-display); letter-spacing: .04em; }
+.lbx-steps button.on { background: var(--taste-sun); color: var(--taste-ink); border-color: var(--taste-ink); }
+.lbx-steps .nx { background: var(--taste-pink); border-color: var(--taste-ink); }
+.lbx-act { height: 58px; font-size: 26px; }
+.lbx-act.pressed { filter: none; box-shadow: 0 3px 0 var(--taste-ink), 0 0 0 4px var(--taste-pink); transform: translateY(4px); }
+@media (max-width: 600px) {
+  .lbx { padding: 8px; }
+  .lbx-box { --side: min(calc(100vw - 16px), calc(100dvh - 230px)); gap: 8px; }
+  .lbx-hint { display: none; }
+  .lbx-cap { flex-wrap: wrap; gap: 2px 8px; padding: 7px 12px; }
+  .lbx-cap span { font-size: 14px; line-height: 18px; }
+  .lbx-steps button { min-width: 0; flex: 1; height: 42px; padding: 0 6px; font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .lbx-view img { transition: none; } .lbx { animation: none; } }
+
+/* The strip title bar every 4-panel frame carries above its narrator bar. */
+.s4title { flex: none; padding: .42em .7em .3em; background: var(--taste-ink); color: var(--taste-sun); font: 400 var(--s4t-size, 15px)/1.1 var(--taste-display); letter-spacing: .05em; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.s4title b { font-weight: 400; color: var(--taste-white); margin-right: .3em; }

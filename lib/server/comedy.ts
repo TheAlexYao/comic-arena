@@ -22,7 +22,7 @@ const VOICE = `COMEDY LAWS (strict, for every line you write):
 2. BANNED PUNS AND DAD JOKES: zero puns, zero wordplay, zero double meanings, zero rhymes, and never explain the joke.
 3. Talk like a real, slightly unhinged human, not a polite chatbot. A line is funny because of what a character does, wants, refuses to notice or is petty about. One oddly exact detail that belongs to THIS scene beats a big general claim.
 4. Never use the words hilarious, chaos, chaotic, absurd, epic, iconic or vibes. No emojis, no hashtags.
-5. PG-13. Original characters only: no real people, celebrities, brands, logos, products or famous fictional characters. Never name a real company, restaurant, store, airline, product or magazine, even in passing or as a description: say "thick glasses", "a diner", "an in-flight catalog".`;
+5. PG-13. Original characters only: no real people, celebrities, brands, logos, products or famous fictional characters. Never name a real company, restaurant, store, airline, car make or model, product or magazine, even in passing or as a description: say "thick glasses", "a diner", "a tiny red convertible", "an in-flight catalog".`;
 
 // Compact JSON: gemini-4-argon otherwise pretty-prints, and every indent costs output time.
 const JSON_ONLY = "Reply with one compact, single-line JSON object (no indentation, no line breaks) and nothing else.";
@@ -491,7 +491,9 @@ const archetypeLine = (a: (typeof ARCHETYPES)[number]) => `COMEDY ARCHETYPE FOR 
 const SHOTS = ["wide establishing shot", "medium shot", "tight close-up", "wide slapstick payoff shot"];
 
 // Words a cut-off line must not end on ("INSTEAD OF A" reads as a mistake; "INSTEAD" at least reads as a stop).
-const DANGLING = new Set(["A", "AN", "THE", "OF", "TO", "AND", "OR", "BUT", "WITH", "FOR", "MY", "YOUR", "HIS", "HER", "OUR", "THEIR", "IN", "ON", "AT", "IS", "ARE", "THAT", "THIS"]);
+const DANGLING = new Set(
+  "A AN THE OF TO AND OR BUT WITH FOR FROM INTO BY AS THAN MY YOUR HIS HER OUR THEIR IN ON AT IS ARE THAT THIS JUST SO BECAUSE LIKE WHEN IF WHO WHAT WHERE".split(" "),
+);
 
 /**
  * A speech bubble of at most 7 words, in capitals, with no wrapping quotes. A longer line is cut at its last

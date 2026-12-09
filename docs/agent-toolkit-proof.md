@@ -155,3 +155,22 @@ malformed hand / bubble / sketch -> 400 before any model call
 same round asked twice -> 200 in 0.2s with the stored result (no second render)
 round after the comic is published -> 409
 ```
+
+### 7. Playtest update: fill-in-the-blank cards, 2-step turn, blind Critic (2026-12-08)
+
+Built from Alex's phone playtest, reviewed by Codex, then deployed to `preview` only:
+
+```text
+$ aws amplifygen3 deploy -e preview --profile default --region us-east-1
+DeploymentID 1as6tlx9h8 created in Environment preview!
+  ✓ Deployment succeeded! (20s)
+  Visit:    https://preview-c624--comic-arena.amplify.app
+
+POST /api/duel/round r1 -> 200, blindOrder "ab", degraded []
+POST /api/duel/round r2 -> 200, blindOrder "ab", degraded [] (built on Canon Panel 1)
+earlier run on the same build line: r1 blindOrder "ab", r2 blindOrder "ba"
+POST /api/comic -> 200 in 1.7s, Critic last word written from the 2 canon panels only
+Headless Chromium, full 2-round match, 1280x800 and 390x844: zero console errors;
+  Step 1 shows all 3 cards, FREESTYLE and DRAW THIS without scrolling;
+  Step 2 fits pad, tools, speech bubble and LOCK IN! in the screen (scrollHeight = innerHeight)
+```

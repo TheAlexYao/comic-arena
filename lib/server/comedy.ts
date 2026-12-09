@@ -70,30 +70,42 @@ async function gemini(model: string, system: string, parts: BrainPart[], signal:
 
 const modelOf = (tier: Tier) => (tier === "main" ? MAIN : tier === "fast" ? FAST : BEDROCK_MODEL);
 
+/** A missing key or a 4xx other than 429 will fail the same way again, so it skips straight to the next tier. */
+const retryable = (e: unknown) => !/GEMINI_API_KEY|HTTP 4(?!29)\d\d/.test(String((e as Error)?.message));
+
 /**
- * One Gemini answer, parsed. With `hedgeMs`, a second identical request goes out if the first is slow, the first
- * reply that parses wins and the other request is cancelled: it trims the slow tail without doubling every call.
+ * One Gemini answer, parsed. With `hedgeMs` there is one spare attempt: it goes out when the first call is still
+ * running after `hedgeMs` (trimming the slow tail without doubling every call), or at once if the first call
+ * fails in a way worth retrying. The first reply that parses wins and the other request is cancelled.
  */
 async function askGemini<T>(model: string, system: string, parts: BrainPart[], timeoutMs: number, maxTokens: number, parse: (text: string) => T, hedgeMs?: number): Promise<T> {
   const stop = new AbortController();
   const signal = AbortSignal.any([stop.signal, AbortSignal.timeout(timeoutMs)]);
-  const once = async () => parse(await gemini(model, system, parts, signal, maxTokens));
-  let won = false;
-  const first = once().then((v) => ((won = true), v));
-  const tries = [first];
-  if (hedgeMs && hedgeMs < timeoutMs) {
-    tries.push(
-      new Promise<void>((r) => setTimeout(r, hedgeMs)).then(() => {
-        if (won || signal.aborted) throw new Error("hedge not needed");
-        return once();
-      }),
-    );
-  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await Promise.any(tries);
-  } catch (e) {
-    throw e instanceof AggregateError ? e.errors[0] : e;
+    return await new Promise<T>((resolve, reject) => {
+      let live = 0;
+      let spare = Boolean(hedgeMs && hedgeMs < timeoutMs);
+      const go = () => {
+        live++;
+        gemini(model, system, parts, signal, maxTokens)
+          .then(parse)
+          .then(resolve, (e: unknown) => {
+            live--;
+            if (spare && !signal.aborted && retryable(e)) return useSpare();
+            if (live === 0) reject(e);
+          });
+      };
+      const useSpare = () => {
+        spare = false;
+        clearTimeout(timer);
+        go();
+      };
+      go();
+      if (spare) timer = setTimeout(useSpare, hedgeMs);
+    });
   } finally {
+    clearTimeout(timer);
     stop.abort();
   }
 }
@@ -325,7 +337,7 @@ export async function judge(opts: { card: string; panelOne: string | null; round
 // ---------------------------------------------------------------------------------------------------------
 // 4. The Critic's last word on a published strip
 
-const CLOSING_PLAN: Plan = { label: "closing", order: ["main", "fast", "bedrock"], timeouts: { main: 12_000, fast: 6_000, bedrock: 6_000 }, deadlineMs: 20_000, maxTokens: 200 };
+const CLOSING_PLAN: Plan = { label: "closing", order: ["main", "fast", "bedrock"], timeouts: { main: 12_000, fast: 6_000, bedrock: 4_000 }, deadlineMs: 16_000, maxTokens: 200 };
 
 export interface CanonPanel {
   story: string; // the card sentence as this panel filled it, with its narrator caption

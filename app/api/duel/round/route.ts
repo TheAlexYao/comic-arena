@@ -29,6 +29,7 @@ interface Body {
 const bad = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export async function POST(req: Request) {
+  const started = Date.now(); // the 60-second function limit counts from here, storage reads included
   let body: Body;
   try {
     body = (await req.json()) as Body;
@@ -107,7 +108,7 @@ export async function POST(req: Request) {
   const card = twist ?? blackCard; // the card whose blank this round fills
   const story = panelOne ?? undefined;
 
-  try {
+  const play = async (): Promise<RoundResult> => {
     // The "Yes, And..." boost and the Rival's move run side by side; each panel renders as soon as its brief is ready.
     const fill = white?.text ?? null;
     const boostPromise = punchUpPlayerVisual({ card, panelOne, fill, bubble, sketch }).then((b) => (mark("playerBoost"), b));
@@ -149,7 +150,7 @@ export async function POST(req: Request) {
         round,
         a: { image: pa, fill, bubble },
         b: { image: pb, fill: rival.card?.text ?? null, bubble: rival.bubble },
-        deadlineMs: Math.max(6_000, 55_000 - (Date.now() - t0)), // stay inside the 60-second function limit
+        deadlineMs: 54_000 - (Date.now() - started), // leaves time to save the round inside the 60-second limit; too little left gets the canned verdict
       }).then((v) => (mark("critic"), v)),
     ]);
     if (!boost.model) degraded.push("boost");
@@ -193,10 +194,35 @@ export async function POST(req: Request) {
     };
     await putJson(`rounds/${matchId}/r${round}.json`, result);
     console.info(`[round] ${matchId} r${round} timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} rivalFreestyle=${!rival.card} blind=${verdict.blindOrder} degraded=${degraded.join(",") || "none"}`);
-    return Response.json(result, { headers: { "x-rounds-remaining": String(budget.remaining) } });
-  } catch (e) {
-    refundRound(ip);
-    console.error("[round] failed:", (e as Error).message);
-    return bad("The printing press jammed while inking your panel. Hit TRY AGAIN.", 502);
-  }
+    return result;
+  };
+
+  // The hosting gateway cuts off a response that sends nothing for about 25 seconds, and a round with the Gemini
+  // Critic can take longer. So the answer streams: a space every few seconds (JSON allows leading whitespace),
+  // then the result, or `{ "error" }` if the round failed after the stream started.
+  const enc = new TextEncoder();
+  const stream = new ReadableStream<Uint8Array>({
+    async start(c) {
+      const write = (s: string) => {
+        try {
+          c.enqueue(enc.encode(s));
+        } catch {} // the player closed the page; the round still finishes and is stored
+      };
+      write(" ");
+      const beat = setInterval(() => write(" "), 4_000);
+      try {
+        write(JSON.stringify(await play()));
+      } catch (e) {
+        refundRound(ip);
+        console.error("[round] failed:", (e as Error).message);
+        write(JSON.stringify({ error: "The printing press jammed while inking your panel. Hit TRY AGAIN." }));
+      } finally {
+        clearInterval(beat);
+        try {
+          c.close();
+        } catch {}
+      }
+    },
+  });
+  return new Response(stream, { headers: { "content-type": "application/json", "cache-control": "no-store", "x-rounds-remaining": String(budget.remaining) } });
 }

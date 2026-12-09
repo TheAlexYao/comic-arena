@@ -54,6 +54,7 @@ export default function Game() {
   const [doodle, setDoodle] = useState<string | null>(null);
   const [publishing, setPublishing] = useState(false);
   const [thinking, setThinking] = useState(false);
+  const ideaSeq = useRef(0); // bumped whenever the player moves on, so a late IDEA reply never overwrites their own line
   const pad = useRef<SketchPadHandle>(null);
   const [sent, setSent] = useState<Payload | null>(null);
   const advanced = useRef(false);
@@ -75,7 +76,13 @@ export default function Game() {
     setPhase("pick");
   }, []);
 
+  const dropIdea = () => {
+    ideaSeq.current++;
+    setThinking(false);
+  };
+
   const startDraw = (freestyle: boolean) => {
+    dropIdea();
     sfx(freestyle ? "whoosh" : "select");
     if (freestyle) setPicked(null);
     pop(freestyle ? "Freestyle! Your drawing fills the blank. Clock is running." : "Card's in. Now make it funny. Clock is running.");
@@ -83,6 +90,7 @@ export default function Game() {
   };
 
   const backToCards = () => {
+    dropIdea();
     sfx("flip");
     pop("Second thoughts? The clock waits while you shop.");
     setPhase("pick");
@@ -91,6 +99,7 @@ export default function Game() {
   // ✨ IDEA: one deadpan speech bubble from the Comedy Brain. Optional; the player can keep it, edit it or tap again.
   const getIdea = async () => {
     if (thinking || locked) return;
+    const seq = ++ideaSeq.current;
     sfx("pick");
     setThinking(true);
     try {
@@ -100,14 +109,15 @@ export default function Game() {
         body: JSON.stringify({ round, blackCardId: black.id, whiteCardId: picked, matchId }),
       });
       const json = await res.json().catch(() => ({}));
+      if (seq !== ideaSeq.current) return;
       if (!res.ok || typeof json.bubble !== "string") throw new Error(json.error || "No idea came back.");
       setBubble(json.bubble.slice(0, 70));
       sfx("pop");
       pop("Yours if you want it. Edit it, keep it, or tap IDEA again.");
     } catch (e) {
-      pop(e instanceof Error && e.message !== "Failed to fetch" && !e.message.startsWith("No idea") ? e.message : "The idea department went quiet. Write your own, or leave it blank.");
+      if (seq === ideaSeq.current) pop(e instanceof Error && e.message !== "Failed to fetch" && !e.message.startsWith("No idea") ? e.message : "The idea department went quiet. Write your own, or leave it blank.");
     } finally {
-      setThinking(false);
+      if (seq === ideaSeq.current) setThinking(false);
     }
   };
 
@@ -117,7 +127,8 @@ export default function Game() {
     try {
       const res = await fetch("/api/duel/round", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "The printing press jammed. Hit TRY AGAIN.");
+      // A round streams back as 200 and reports a late failure as `{ error }`, so check both.
+      if (!res.ok || json.error || !json.a) throw new Error(json.error || "The printing press jammed. Hit TRY AGAIN.");
       setCurrent(json as RoundResult);
     } catch (e) {
       setError(e instanceof Error && e.message !== "Failed to fetch" ? e.message : "Lost the line to the press room. Check your connection and hit TRY AGAIN.");
@@ -128,6 +139,8 @@ export default function Game() {
     (user: boolean) => {
       if (locked) return;
       setLocked(true);
+      ideaSeq.current++;
+      setThinking(false);
       sfx(user ? "stamp" : "slam");
       pop(user ? "Locked. Sending both sketches to the press." : "Time! Pens down, ink up.");
       const sketch = pad.current?.exportPng() ?? null;
@@ -320,7 +333,7 @@ export default function Game() {
                   <div className="words">
                     <label className="field bubble">
                       <span>SPEECH BUBBLE</span>
-                      <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => setBubble(e.target.value)} />
+                      <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => { dropIdea(); setBubble(e.target.value); }} />
                       <em>{bubble.length}/70</em>
                       <button type="button" className={`idea${thinking ? " busy" : ""}`} onClick={getIdea} disabled={locked || thinking} aria-label="Suggest a speech bubble idea">
                         <span aria-hidden="true">✨</span> {thinking ? "…" : "IDEA"}

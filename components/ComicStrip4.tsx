@@ -249,7 +249,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
               {comic.cut.map((c, i) => (
                 <figure key={i} className="cutstrip">
                   {c.script && <div className="s4title">{c.script.title}</div>}
-                  <StripThumb strip={c} alt={`Cut strip by ${c.who}`} badge={`CUT · ${c.who}`}>
+                  <StripThumb strip={c} alt={`Cut strip by ${c.who}`} badge={`CUT · ${c.who}`} onOpen={stop}>
                     <span className="cutstamp">CUT!</span>
                   </StripThumb>
                   <figcaption>{c.who} · {c.scores.total} PTS</figcaption>

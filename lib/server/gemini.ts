@@ -58,13 +58,14 @@ async function call(model: string, prompt: string, refs: ImageRef[], timeoutMs: 
   return { type: part.inlineData.mimeType, body: Buffer.from(part.inlineData.data, "base64"), model, ms: Date.now() - started };
 }
 
-const MIN_RENDER_MS = 8_000; // too little time left for a fallback attempt to finish
+const MIN_RENDER_MS = 8_000; // too little time left for an attempt to finish
 
 /** The main model, then the fallback once. With `until` (epoch ms), neither attempt may run past it. */
 async function render(prompt: string, refs: ImageRef[], config: ImageConfig, timeouts: [number, number], until?: number): Promise<RenderedPanel> {
   const left = () => (until ? until - Date.now() : Infinity);
+  if (left() < MIN_RENDER_MS) throw new Error("no time left in this request to render");
   try {
-    return await call(MODEL, prompt, refs, Math.max(MIN_RENDER_MS, Math.min(timeouts[0], left())), config);
+    return await call(MODEL, prompt, refs, Math.min(timeouts[0], left()), config);
   } catch (first) {
     if (left() < MIN_RENDER_MS) throw first;
     console.warn("[gemini] primary model failed, trying fallback:", (first as Error).message);

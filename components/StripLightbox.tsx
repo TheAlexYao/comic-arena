@@ -31,9 +31,10 @@ interface Props {
   badge?: string; // "STRIP B", "WINNER", ...
   action?: LightboxAction; // the phone's VOTE STRIP B
   onClose: () => void;
+  opener?: HTMLElement | null; // where focus returns on close (Safari does not focus a clicked button)
 }
 
-export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
+export function StripLightbox({ strip, alt, badge, action, onClose, opener }: Props) {
   const [panel, setPanel] = useState(-1);
   const closeBtn = useRef<HTMLButtonElement>(null);
   const box = useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
 
   useEffect(() => {
     const prev = document.body.style.overflow;
-    const opener = document.activeElement as HTMLElement | null;
+    const back = opener ?? (document.activeElement as HTMLElement | null);
     document.body.style.overflow = "hidden";
     closeBtn.current?.focus();
     const onKey = (e: KeyboardEvent) => {
@@ -61,9 +62,9 @@ export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
     return () => {
       document.body.style.overflow = prev;
       window.removeEventListener("keydown", onKey);
-      opener?.focus?.();
+      back?.focus?.();
     };
-  }, [onClose]);
+  }, [onClose, opener]);
 
   const go = (p: number) => {
     sfx("flip");
@@ -121,15 +122,17 @@ export function StripLightbox({ strip, alt, badge, action, onClose }: Props) {
  */
 export function StripThumb({ strip, alt, badge, action, className, children, onOpen }: { strip: StripLike; alt: string; badge?: string; action?: LightboxAction; className?: string; children?: React.ReactNode; onOpen?: () => void }) {
   const [open, setOpen] = useState(false);
+  const [opener, setOpener] = useState<HTMLElement | null>(null);
   const close = useCallback(() => setOpen(false), []);
   return (
     <>
       <button
         type="button"
         className={`sthumb${className ? ` ${className}` : ""}`}
-        onClick={() => {
+        onClick={(e) => {
           sfx("select");
           onOpen?.();
+          setOpener(e.currentTarget);
           setOpen(true);
         }}
         aria-label={`Zoom in: ${alt}`}
@@ -139,7 +142,7 @@ export function StripThumb({ strip, alt, badge, action, className, children, onO
         <span className="zoomchip" aria-hidden="true">⤢ ZOOM</span>
         {children}
       </button>
-      {open && <StripLightbox strip={strip} alt={alt} badge={badge} action={action} onClose={close} />}
+      {open && <StripLightbox strip={strip} alt={alt} badge={badge} action={action} onClose={close} opener={opener} />}
     </>
   );
 }

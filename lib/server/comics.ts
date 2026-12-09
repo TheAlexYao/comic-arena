@@ -54,8 +54,9 @@ export async function saveComic(input: ComicRecord, strict = false): Promise<Com
         comic.blackCard,
         strip4 ? (strip4.thumbUrl ?? strip4.imageUrl) : comic.canon[0].imageUrl,
         strip4 ? strip4.imageUrl : comic.canon[1].imageUrl,
-        comic.canon[0].narrator,
-        strip4 ? "" : comic.canon[1].narrator,
+        // Strips stored before captions existed get the same caption the comic page shows.
+        panelCaption(comic.canon[0], comic.blackCard),
+        strip4 ? "" : panelCaption(comic.canon[1], comic.twistCard),
         comic.winnerLabel ?? (comic.champion === "you" ? "PLAYER WINS" : comic.champion === "rival" ? "AI RIVAL WINS" : "DEAD HEAT"),
         comic.lastWord ?? comic.roasts[comic.roasts.length - 1] ?? "",
         cleanStyle(comic.styleId),
@@ -128,8 +129,7 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
     packSlug: r1.packSlug ?? null,
   };
   console.info(`[comic] ${matchId} lastWord=${sign.degraded ? "fallback" : "critic"} model=${sign.model ?? "canned"}`);
-  await saveComic(comic);
-  return comic;
+  return saveComic(comic, true);
 }
 
 export async function getComic(id: string): Promise<ComicRecord | null> {

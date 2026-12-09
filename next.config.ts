@@ -20,6 +20,9 @@ const csp = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  // Share-preview crawlers (iMessage, Slack, Discord, X) read only <head>: always put metadata there instead of
+  // streaming it into <body>. /comic/<id> already waits for the same comic read before it renders, so this costs nothing.
+  htmlLimitedBots: /.*/,
   images: { unoptimized: true },
   turbopack: {
     rules: {

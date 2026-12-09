@@ -23,12 +23,14 @@
   box-shadow: -8px 0 0 var(--taste-sun), -14px 0 0 var(--taste-ink), 8px 0 0 var(--taste-sun), 14px 0 0 var(--taste-ink), 0 0 70px 20px rgba(10,4,20,.55); }
 .title .sash::before { content: ""; position: absolute; inset: 0; background: radial-gradient(circle, rgba(255,61,139,.6) 1.7px, transparent 2.3px) 0 0 / 11px 11px;
   -webkit-mask-image: linear-gradient(to top, #000, transparent 46%); mask-image: linear-gradient(to top, #000, transparent 46%); }
-.title .core { position: absolute; inset: 80px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(18px, 4vh, 40px); padding-bottom: 4vh; }
+.title .core { position: absolute; inset: 80px 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: clamp(12px, 3vh, 30px); padding-bottom: 3vh; }
 .title .mark { margin: 0; width: calc(var(--sash) * 1.28); transform: rotate(-6deg); }
 .title .mark img { display: block; width: 100%; height: auto; filter: drop-shadow(0 8px 0 rgba(10,4,20,.6)); user-select: none; }
+/* one line under the logo that says the whole game */
+.title .tagline { margin: calc(clamp(12px, 3vh, 30px) * -.6) 0 0; width: calc(var(--sash) * .9); text-align: center; font: 600 clamp(14px, 1.3vw, 17px)/1.3 var(--taste-sans); color: var(--taste-white); text-wrap: balance; }
 
 .title .slabs { display: grid; gap: clamp(10px, 1.8vh, 16px); width: calc(var(--sash) * .78); }
-.title .slab { position: relative; height: clamp(46px, 7vh, 58px); display: grid; place-items: center; font: 400 clamp(21px, 2.2vw, 27px)/1 var(--taste-display); letter-spacing: .05em; white-space: nowrap;
+.title .slab { position: relative; text-decoration: none; height: clamp(46px, 7vh, 58px); display: grid; place-items: center; font: 400 clamp(21px, 2.2vw, 27px)/1 var(--taste-display); letter-spacing: .05em; white-space: nowrap;
   color: var(--taste-white); background: var(--taste-ink); border: 3px solid var(--taste-white); box-shadow: 5px 5px 0 rgba(255,253,245,.22);
   transition: transform 180ms var(--taste-pop), box-shadow 120ms; }
 .title .slab.primary { color: var(--taste-ink); background: var(--taste-white); box-shadow: 5px 5px 0 var(--taste-pink); }
@@ -39,13 +41,17 @@
 .title .slab:hover::before, .title .slab:focus-visible::before, .title .slabs:not(:hover):not(:focus-within) .primary::before { opacity: 1; animation: nudge 520ms ease-in-out infinite alternate; }
 @keyframes nudge { to { transform: translateX(6px); } }
 
-/* one quiet mono link row at the foot of the sash: AI ARENA · PACKS · GALLERY */
-.title .minilinks { position: absolute; left: 0; right: 0; bottom: calc(80px + clamp(14px, 3.2vh, 30px)); display: flex; justify-content: center; align-items: center; gap: 10px; font: 700 11px/1 var(--taste-mono); letter-spacing: .16em; }
+/* under the slabs: the finished-comic pill, then one quiet mono link row: AI ARENA · PACKS · GALLERY */
+.title .more { display: flex; flex-direction: column; align-items: center; gap: clamp(8px, 1.4vh, 12px); }
+.title .readcomic { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 16px; border: 2px solid var(--taste-sun); color: var(--taste-sun); background: rgba(26,14,44,.7);
+  font: 700 12px/1 var(--taste-mono); letter-spacing: .08em; text-transform: uppercase; text-decoration: none; white-space: nowrap; transition: transform 160ms var(--taste-pop), background 120ms, color 120ms; }
+.title .readcomic:hover, .title .readcomic:focus-visible { background: var(--taste-sun); color: var(--taste-ink); transform: translate(-1px, -2px); }
+.title .readcomic:active { transform: translate(1px, 1px); }
+.title .minilinks { display: flex; justify-content: center; align-items: center; gap: 10px; font: 700 11px/1 var(--taste-mono); letter-spacing: .16em; }
 .title .minilinks a { color: rgba(255,253,245,.72); text-decoration: none; padding: 4px 2px; transition: color 120ms; }
 .title .minilinks a:hover, .title .minilinks a:focus-visible { color: var(--taste-sun); }
 .title .minilinks i { font-style: normal; color: var(--taste-pink); }
-.title .stage[data-run] .minilinks { animation: t-slab 220ms var(--taste-pop) 1260ms backwards; }
-@media (max-height: 560px) { .title .minilinks { bottom: calc(80px + 8px); font-size: 10px; } }
+.title .stage[data-run] .tagline, .title .stage[data-run] .more { animation: t-slab 220ms var(--taste-pop) 1260ms backwards; }
 
 /* the reel: six panels flash by before the sash lands */
 .title .reel { position: absolute; z-index: 6; inset: 0; background: var(--taste-ink); overflow: hidden; opacity: 0; pointer-events: none; }
@@ -75,9 +81,20 @@
   .title .col { width: 64vw; }
   .title .col.l { left: -30vw; } .title .col.r { right: -30vw; }
   .title .mark { width: 96vw; }
+  /* Replay, Music and SFX get their own centered band at the very bottom; the sash content stays above it */
+  .title .core { padding-bottom: 56px; }
+  .title .ctl { right: auto; left: 50%; transform: translateX(-50%); bottom: 10px; width: max-content; }
+  .title .ctl button { white-space: nowrap; }
+  .title .ctl button { padding: 0 9px; }
+}
+@media (max-width: 720px) and (max-height: 680px) {
+  .title .core { gap: 10px; }
+  .title .mark { width: 88vw; }
+  .title .slab { height: 44px; }
 }
 @media (max-height: 520px) and (orientation: landscape) {
-  .title .core { gap: 10px; }
+  .title .core { gap: 8px; }
+  .title .tagline { display: none; }
   .title .mark { width: calc(var(--sash) * 1.05); }
 }
 @media (prefers-reduced-motion: reduce) {

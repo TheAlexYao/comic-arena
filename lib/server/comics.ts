@@ -147,6 +147,20 @@ export async function getComic(id: string): Promise<ComicRecord | null> {
   return { ...comic, canon: comic.canon.map((p, i) => captioned(p, cards[i])), cut: comic.cut.map((p, i) => (p.narrator ? p : captioned(p, cutCard(i)))) };
 }
 
+/**
+ * The comic the title screen links to as "Read a finished comic": the newest 4-panel comic a person won (not the AI
+ * Rival, not an AI Arena battle), else the newest 4-panel comic. Null without a backend or a 4-panel comic.
+ */
+export async function showcaseComicId(): Promise<string | null> {
+  if (!hasDb()) return null;
+  const rows = await sql<{ id: string }>(
+    `select id from public.published_comics where format = 'strip4'
+     order by (mode <> 'arena' and winner_label not ilike '%AI RIVAL%' and winner_label <> 'DEAD HEAT') desc, created_at desc
+     limit 1`,
+  );
+  return rows[0]?.id ?? null;
+}
+
 /** The newest published strips for the gallery, from Postgres. Empty without a backend. */
 export async function recentComics(limit = 24): Promise<GalleryComic[]> {
   if (!hasDb()) return [];

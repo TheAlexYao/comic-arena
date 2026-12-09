@@ -146,22 +146,33 @@ cd comic-arena
 npm install
 ```
 
-Create `.env.local` (it is gitignored):
+### Quick local run (Quick Play only, needs only `GEMINI_API_KEY`)
+
+Create `.env.local` (it is gitignored) with one line:
 
 ```bash
-GEMINI_API_KEY=your-gemini-api-key          # required: renders the panels and runs the Comedy Brain
-# Optional. Without a bucket, panels and comics are kept in memory and the game still plays.
-BUCKET_NAME=your-s3-bucket
-BUCKET_REGION=us-east-1
-# Optional. Uses your local AWS credentials for the Bedrock fallback; without it a failed Gemini call falls back to a stock line.
-BEDROCK_REGION=us-east-1
-BEDROCK_MODEL_ID=us.amazon.nova-2-lite-v1:0
-AWS_PROFILE=default
+GEMINI_API_KEY=your-gemini-api-key          # required: draws the comics and runs the Comedy Brain
 ```
 
-Quick Play needs nothing else. 1V1, Party Mode, the gallery, win-rates and the shared rate limits need the Amplify Gen 3 backend database: with Docker, `aws amplifygen3 local run` starts a local stack and the dev server it trusts; without Docker, deploy to `preview` and test there. Without a database the room endpoints answer `503` and Quick Play keeps working.
+Then `npm run dev` and open http://localhost:3000. Quick Play works end to end: without a bucket, rendered comics and published comic pages are kept in memory (until the dev server restarts), and a failed Gemini call falls back to a stock line. 1V1, Party Mode, the gallery, the AI Arena, Deck Forge and live win-rates need the database below; without it the room endpoints answer `503` and the gallery is empty, while Quick Play keeps working.
 
-Then:
+Optional extras for the same `.env.local`. Leave them commented out unless the bucket and model really exist in your AWS account; a `BUCKET_NAME` that does not exist makes every render fail.
+
+```bash
+# Keep comics in your own S3 bucket instead of memory:
+# BUCKET_NAME=your-existing-s3-bucket
+# BUCKET_REGION=us-east-1
+# Use Amazon Bedrock (your local AWS credentials) as the last fallback when Gemini fails:
+# BEDROCK_REGION=us-east-1
+# BEDROCK_MODEL_ID=us.amazon.nova-2-lite-v1:0
+# AWS_PROFILE=default
+```
+
+### Full multiplayer + Postgres + S3 (AWS Amplify Gen 3 backend)
+
+1V1, Party Mode, the gallery, the AI Arena, Deck Forge, win-rates and the shared rate limits run on the Amplify Gen 3 managed Postgres database, with comics stored in S3. With Docker, `aws amplifygen3 local run` starts a local stack and the dev server it trusts. Without Docker, deploy to `preview` (next section) and test there.
+
+### Checks
 
 ```bash
 npm run dev        # http://localhost:3000

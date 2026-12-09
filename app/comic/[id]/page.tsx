@@ -1,22 +1,33 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import ComicStrip from "@/components/ComicStrip";
 import { fillBlank } from "@/lib/deck";
-import { getComic } from "@/lib/server/comics";
+import { getComic as readComic } from "@/lib/server/comics";
+
+// generateMetadata and the page share one read of the stored comic per request.
+const getComic = cache(readComic);
+
+/** Only images this site serves (or a full https URL) can be a share preview; a local data: URL cannot. */
+const shareImage = (url: string | undefined) => (url && (url.startsWith("/api/media/") || url.startsWith("https://")) ? url : undefined);
 
 export async function generateMetadata({ params }: PageProps<"/comic/[id]">): Promise<Metadata> {
   const { id } = await params;
   const comic = await getComic(id);
   if (!comic) return { title: "Comic not found · Comic Arena" };
-  if (comic.format === "strip4") {
-    return {
-      title: `${comic.title ?? "A 4-panel comic"} · Comic Arena`,
-      description: `A 4-panel Comic Arena comic. ${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")}`,
-    };
-  }
+  const fill = (card: string, i: number) => fillBlank(card, comic.canon[i]?.whiteCard ?? "their own drawing");
+  const strip4 = comic.format === "strip4";
+  const title = strip4 ? `${comic.title ?? comic.canon[0]?.script?.title ?? "A 4-panel comic"} · Comic Arena` : `${fill(comic.blackCard, 0)} · Comic Arena`;
+  const description = strip4 ? `A 4-panel Comic Arena comic. ${fill(comic.blackCard, 0)}` : `${fill(comic.blackCard, 0)} ${fill(comic.twistCard, 1)}`;
+  // The 2K 4-panel comic itself (a 2-panel comic: its first panel), served publicly from /api/media.
+  const image = shareImage(comic.canon[0]?.imageUrl) ?? shareImage(comic.canon[0]?.thumbUrl);
+  const images = image ? [{ url: image, alt: title }] : undefined;
   return {
-    title: "A Comic Arena comic",
-    description: `${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")} ${fillBlank(comic.twistCard, comic.canon[1]?.whiteCard ?? "their own drawing")}`,
+    title,
+    description,
+    alternates: { canonical: `/comic/${id}` },
+    openGraph: { type: "article", siteName: "Comic Arena", title, description, url: `/comic/${id}`, ...(images && { images }) },
+    twitter: { card: "summary_large_image", title, description, ...(images && { images }) },
   };
 }
 

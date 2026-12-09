@@ -132,10 +132,14 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
   return saveComic(comic, true);
 }
 
+// Comics published before the "comic" wording stored headlines like "YOUR STRIP WINS!"; show them with today's word.
+const comicWording = (label: string) => label.replace(/\bSTRIP(S?)\b/g, "COMIC$1");
+
 export async function getComic(id: string): Promise<ComicRecord | null> {
   if (!COMIC_ID.test(id)) return null;
-  const comic = await getJson<ComicRecord>(`comics/${id}.json`);
-  if (!comic) return null;
+  const stored = await getJson<ComicRecord>(`comics/${id}.json`);
+  if (!stored) return null;
+  const comic = stored.winnerLabel ? { ...stored, winnerLabel: comicWording(stored.winnerLabel) } : stored;
   if (comic.format === "strip4") return comic; // 4-panel strips never show a narrator caption
   // Older strips have no captions: panel 1 (canon and cut) filled the Black Card, panel 2 the Twist Card.
   const cards = [comic.blackCard, comic.twistCard];
@@ -169,7 +173,7 @@ export async function recentComics(limit = 24): Promise<GalleryComic[]> {
     panel2Url: r.panel2_url,
     narrator1: r.narrator1,
     narrator2: r.narrator2,
-    winnerLabel: r.winner_label,
+    winnerLabel: comicWording(r.winner_label),
     roast: r.roast,
     createdAt: r.created_at.toISOString(),
     styleId: cleanStyle(r.style_id),

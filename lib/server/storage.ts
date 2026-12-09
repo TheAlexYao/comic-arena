@@ -63,7 +63,8 @@ export async function putJsonOnce(key: string, value: unknown): Promise<boolean>
     return true;
   } catch (e) {
     const status = (e as { $metadata?: { httpStatusCode?: number } }).$metadata?.httpStatusCode;
-    if (status === 412 || status === 409 || (e as { name?: string }).name === "PreconditionFailed") return false;
+    // Only 412 proves an object is already there; a 409 (a racing write or delete) is thrown so the caller retries.
+    if (status === 412 || (e as { name?: string }).name === "PreconditionFailed") return false;
     throw e;
   }
 }

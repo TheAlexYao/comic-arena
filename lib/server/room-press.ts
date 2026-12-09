@@ -172,7 +172,7 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
     const { room, players } = snap;
     // A previous attempt already stored the strip: finish with that one instead of asking the Critic again.
     const stored = await getJson<ComicRecord>(`comics/${room.match_id}.json`);
-    if (stored) return finishPublish(code, token, await saveComic(stored, true));
+    if (stored) return await finishPublish(code, token, await saveComic(stored, true));
     const nameOf = (id: string) => players.find((p) => p.id === id);
     const toPanel = (s: SubRow): PanelResult => {
       const p = nameOf(s.player_id);
@@ -214,7 +214,7 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
     };
     if (!(await holdsLease(code, token))) return "busy"; // the lease moved on while the Critic wrote
     console.info(`[room] ${code} publishing ${comic.id} lastWord=${sign.model ?? "canned"}`);
-    return finishPublish(code, token, await saveComic(comic, true));
+    return await finishPublish(code, token, await saveComic(comic, true));
   } catch (e) {
     await releaseLease(code, token).catch(() => {});
     throw e;

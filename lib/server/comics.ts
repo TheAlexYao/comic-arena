@@ -30,7 +30,11 @@ export async function lastWordFor(blackCard: string, twistCard: string, canon: P
 export async function saveComic(input: ComicRecord, strict = false): Promise<ComicRecord> {
   let comic = input;
   if (strict) {
-    if (!(await putJsonOnce(`comics/${input.id}.json`, input))) comic = (await getJson<ComicRecord>(`comics/${input.id}.json`)) ?? input;
+    if (!(await putJsonOnce(`comics/${input.id}.json`, input))) {
+      const stored = await getJson<ComicRecord>(`comics/${input.id}.json`);
+      if (!stored) throw new Error(`comic ${input.id} was reported stored but could not be read back`);
+      comic = stored;
+    }
   } else {
     await putJson(`comics/${comic.id}.json`, comic);
   }

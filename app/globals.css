@@ -55,7 +55,7 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 .critic .say[data-anim="pop"] { animation: saypop 300ms var(--taste-pop); }
 @keyframes saypop { from { transform: scale(.7) rotate(-4deg); } }
 
-/* Chunky gold button (LOCK IN!, PLAY THE STRIP, NEXT ROUND). */
+/* Chunky gold button (LOCK IN!, PLAY THE COMIC, NEXT ROUND). */
 .gold { display: grid; place-items: center; border-radius: 14px; border: 4px solid var(--taste-ink); background: linear-gradient(#ffe36a, #f9bd2b 55%, #ec9717);
   box-shadow: 0 7px 0 var(--taste-ink), inset 0 -8px 0 rgba(170,84,0,.32), inset 0 4px 0 rgba(255,255,255,.55);
   font: 400 26px/1 var(--taste-display); letter-spacing: .03em; color: var(--taste-white); -webkit-text-stroke: .2em var(--taste-ink); paint-order: stroke fill; text-shadow: 0 .07em 0 var(--taste-ink);

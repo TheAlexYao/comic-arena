@@ -241,7 +241,7 @@ export default function PlayerRoom({ code }: { code: string }) {
         busyNext={busy}
         names={{ a: "YOU", b: opponent?.name ?? "RIVAL" }}
         strip4={strip4}
-        nextLabel={round === 1 && !strip4 ? "WHAT HAPPENS NEXT? →" : "SEE YOUR COMIC STRIP →"}
+        nextLabel={round === 1 && !strip4 ? "WHAT HAPPENS NEXT? →" : "SEE YOUR COMIC →"}
         waiting={ready && !opponent?.isBot ? `WAITING FOR ${opponent?.name ?? "YOUR RIVAL"}…` : undefined}
       />
     );
@@ -249,7 +249,7 @@ export default function PlayerRoom({ code }: { code: string }) {
     body = (
       <div className="phonewait">
         <h1 className="inked">SENT TO THE PRESS! EYES ON THE TV</h1>
-        <p className="big">{strip4 ? "Every 4-panel strip is inking at once." : "Every panel is inking at once."}</p>
+        <p className="big">{strip4 ? "Every 4-panel comic is inking at once." : "Every panel is inking at once."}</p>
       </div>
     );
   } else if (stage === "vote" && strip4) {
@@ -260,19 +260,19 @@ export default function PlayerRoom({ code }: { code: string }) {
     };
     body = (
       <div className="phonevote s4">
-        <h1 className="inked">VOTE FOR THE FUNNIEST STRIP</h1>
-        <p>{view.myVote ? "Voted! You can switch until the clock runs out." : "Tap a strip to read all 4 panels. You cannot vote for your own."} <b>{Math.ceil(voteLeft)}s</b></p>
+        <h1 className="inked">VOTE FOR THE FUNNIEST COMIC</h1>
+        <p>{view.myVote ? "Voted! You can switch until the clock runs out." : "Tap a comic to read all 4 panels. You cannot vote for your own."} <b>{Math.ceil(voteLeft)}s</b></p>
         <div className="votegrid">
           {view.panels.map((p) => (
             <div key={p.id} className={`vote4${p.mine ? " mine" : ""}${view.myVote === p.id ? " picked" : ""}`}>
               <StripThumb
                 strip={p}
-                alt={`Strip ${p.letter}${p.script ? `: ${p.script.title}` : ""}`}
-                badge={p.mine ? `STRIP ${p.letter} · YOURS` : `STRIP ${p.letter}`}
-                action={{ label: p.mine ? "YOUR OWN STRIP" : view.myVote === p.id ? `VOTED STRIP ${p.letter}` : `VOTE STRIP ${p.letter}`, onClick: () => vote(p), disabled: p.mine || busy, pressed: view.myVote === p.id }}
+                alt={`Comic ${p.letter}${p.script ? `: ${p.script.title}` : ""}`}
+                badge={p.mine ? `COMIC ${p.letter} · YOURS` : `COMIC ${p.letter}`}
+                action={{ label: p.mine ? "YOUR OWN COMIC" : view.myVote === p.id ? `VOTED COMIC ${p.letter}` : `VOTE COMIC ${p.letter}`, onClick: () => vote(p), disabled: p.mine || busy, pressed: view.myVote === p.id }}
               >
                 <b className="letter">{p.letter}</b>
-                {p.mine && <span className="tag">YOUR STRIP</span>}
+                {p.mine && <span className="tag">YOUR COMIC</span>}
                 {view.myVote === p.id && <span className="tag yes">YOUR VOTE</span>}
               </StripThumb>
               <button type="button" className="vbtn" disabled={p.mine || busy} aria-pressed={view.myVote === p.id} onClick={() => vote(p)}>
@@ -313,12 +313,12 @@ export default function PlayerRoom({ code }: { code: string }) {
     const mine = view.panels.find((p) => p.mine);
     body = (
       <div className="phonewait">
-        <h1 className="inked">{strip4 ? (win?.mine ? "YOUR STRIP WINS!" : `${win?.name ?? "SOMEONE"}'S STRIP WINS!`) : win?.mine ? "YOUR PANEL IS CANON!" : `${win?.name ?? "SOMEONE"} TAKES THE PAGE!`}</h1>
-        {mine && <p className="big">Your {strip4 ? "strip" : "panel"} got <b>{mine.votes ?? 0}</b> vote{mine.votes === 1 ? "" : "s"}.</p>}
+        <h1 className="inked">{strip4 ? (win?.mine ? "YOUR COMIC WINS!" : `${win?.name ?? "SOMEONE"}'S COMIC WINS!`) : win?.mine ? "YOUR PANEL IS CANON!" : `${win?.name ?? "SOMEONE"} TAKES THE PAGE!`}</h1>
+        {mine && <p className="big">Your {strip4 ? "comic" : "panel"} got <b>{mine.votes ?? 0}</b> vote{mine.votes === 1 ? "" : "s"}.</p>}
         {win && strip4 && (
           <figure className="phonepanel s4">
             {win.script && <div className="s4title">{win.script.title}</div>}
-            <StripThumb strip={win} alt={`Winning strip by ${win.name}`} badge={`${win.name} WINS`} />
+            <StripThumb strip={win} alt={`Winning comic by ${win.name}`} badge={`${win.name} WINS`} />
           </figure>
         )}
         {win && !strip4 && (
@@ -334,7 +334,7 @@ export default function PlayerRoom({ code }: { code: string }) {
   } else if (stage === "publishing" || stage === "done") {
     body = (
       <div className="phonewait">
-        <h1 className="inked">{view.comicId ? "THE STRIP IS PRINTED!" : view.status === "done" ? "THE PRESS JAMMED FOR GOOD" : "PRINTING THE COMIC…"}</h1>
+        <h1 className="inked">{view.comicId ? "THE COMIC IS PRINTED!" : view.status === "done" ? "THE PRESS JAMMED FOR GOOD" : "PRINTING THE COMIC…"}</h1>
         {me && <p className="big">You finished with <b>{me.score}</b> points.</p>}
         {view.status === "done" && !view.comicId && (
           <div className="row">

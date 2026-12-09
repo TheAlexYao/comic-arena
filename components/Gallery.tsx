@@ -32,12 +32,12 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
           </nav>
         </header>
         {comics.length === 0 ? (
-          <p className="empty">No strips printed yet. Play a round and yours will hang here first.</p>
+          <p className="empty">No comics printed yet. Play a round and yours will hang here first.</p>
         ) : (
           <div className="ggrid">
             {comics.map((c) => (
               <article key={c.id} className="gcard">
-                <Link href={`/comic/${c.id}`} className="glink" aria-label={`Open the strip: ${c.stripTitle ?? fillBlank(c.blackCard, "…")}`}>
+                <Link href={`/comic/${c.id}`} className="glink" aria-label={`Open the comic: ${c.stripTitle ?? fillBlank(c.blackCard, "…")}`}>
                   <div className="gtop">
                     <b className={`mode m-${c.mode}`}>{MODE[c.mode]}</b>
                     {c.format === "strip4" && <b className="mode fmt">4-PANEL</b>}
@@ -46,10 +46,10 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
                   </div>
                   {c.format === "strip4" ? (
                     <figure className="g4">
-                      <div className="s4title">{c.stripTitle ?? "A COMIC ARENA STRIP"}</div>
+                      <div className="s4title">{c.stripTitle ?? "COMIC ARENA"}</div>
                       <div className="pic">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
-                        <img src={c.panel1Url} alt={`${c.stripTitle ?? "A 4-panel strip"}: 4-panel comic strip`} loading="lazy" />
+                        <img src={c.panel1Url} alt={`${c.stripTitle ?? "A 4-panel comic"}: 4-panel comic`} loading="lazy" />
                       </div>
                     </figure>
                   ) : (
@@ -70,7 +70,7 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
                   </div>
                   )}
                   <p className="lastword"><b>THE CRITIC:</b> “{c.roast}”</p>
-                  <span className="cta">PLAY THE STRIP →</span>
+                  <span className="cta">PLAY THE COMIC →</span>
                 </Link>
               </article>
             ))}

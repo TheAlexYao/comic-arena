@@ -10,12 +10,12 @@ export async function generateMetadata({ params }: PageProps<"/comic/[id]">): Pr
   if (!comic) return { title: "Comic not found · Comic Arena" };
   if (comic.format === "strip4") {
     return {
-      title: `${comic.title ?? "A 4-panel strip"} · Comic Arena`,
-      description: `A 4-panel Comic Arena strip. ${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")}`,
+      title: `${comic.title ?? "A 4-panel comic"} · Comic Arena`,
+      description: `A 4-panel Comic Arena comic. ${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")}`,
     };
   }
   return {
-    title: "A Comic Arena strip",
+    title: "A Comic Arena comic",
     description: `${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")} ${fillBlank(comic.twistCard, comic.canon[1]?.whiteCard ?? "their own drawing")}`,
   };
 }

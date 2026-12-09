@@ -686,7 +686,7 @@ async function publish(m: MatchRow & { lease_token: string }): Promise<AdvanceRe
       finalScore: { you: podium[0].score, rival: podium[1].score },
       champion: "tie",
       mode: "arena",
-      winnerLabel: sweep ? `${sweep} SWEEPS THE STRIP!` : "SPLIT DECISION!",
+      winnerLabel: sweep ? `${sweep} SWEEPS THE COMIC!` : "SPLIT DECISION!",
       podium,
       styleId: cleanStyle(m.style_id),
       packSlug: m.pack_slug,

@@ -10,7 +10,7 @@ import NarratorBox from "../NarratorBox";
 import { StripThumb } from "../StripLightbox";
 
 const PRESS = ["INKING OUTLINES", "LAYING HALFTONES", "LETTERING SPEECH BUBBLES", "PRINTING BOTH PLATES"];
-const PRESS4 = ["WRITING FOUR PANELS", "INKING TWO 2K STRIPS", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
+const PRESS4 = ["WRITING FOUR PANELS", "INKING TWO 2K COMICS", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
 const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
 
 type Beat = "drying" | "flipA" | "flipB" | "verdict" | "ko";
@@ -92,7 +92,7 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
           ["FIT", p.scores.wildcard, 25],
         ]
     : [];
-  const alt = `${cls === "a" ? "Your" : `${name}'s`} ${strip4 ? "4-panel strip" : "panel"}${p?.bubble ? `: "${p.bubble}"` : ""}`;
+  const alt = `${cls === "a" ? "Your" : `${name}'s`} ${strip4 ? "4-panel comic" : "panel"}${p?.bubble ? `: "${p.bubble}"` : ""}`;
 
   return (
     <div className={`side ${cls}${flipped ? " flipped" : ""}${line !== null ? " said" : ""}${speaking ? " speaking" : ""}${outcome ? ` ${outcome}` : ""}`}>
@@ -217,7 +217,7 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
       const fast = reducedMotion();
       // Beat A
       setBeat("flipA"); sfx("flip");
-      critic(strip4 ? "Lights up. Your strip first! Tap it to zoom." : "Lights up. Your panel first!", false);
+      critic(strip4 ? "Lights up. Your comic first! Tap it to zoom." : "Lights up. Your panel first!", false);
       await wait(fast ? 50 : 520);
       setSpeaking("a");
       await type(result.a.bubble, "player", (s) => setLines((l) => ({ ...l, a: s })));
@@ -285,8 +285,8 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
         </div>
       </div>
       <div className="duel">
-        <Side p={result?.a ?? null} name={names.a} caption={caption(result?.a)} cls="a" plateLabel={strip4 ? "4-PANEL STRIP" : `PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} strip4={strip4} />
-        <Side p={result?.b ?? null} name={names.b} caption={caption(result?.b)} cls="b" plateLabel={strip4 ? "4-PANEL STRIP" : `PANEL ${round}B`} back={plateBack("PLATE B", null, names.b === "AI RIVAL" ? "RIVAL SKETCH" : "THEIR SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} strip4={strip4} />
+        <Side p={result?.a ?? null} name={names.a} caption={caption(result?.a)} cls="a" plateLabel={strip4 ? "4-PANEL COMIC" : `PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} strip4={strip4} />
+        <Side p={result?.b ?? null} name={names.b} caption={caption(result?.b)} cls="b" plateLabel={strip4 ? "4-PANEL COMIC" : `PANEL ${round}B`} back={plateBack("PLATE B", null, names.b === "AI RIVAL" ? "RIVAL SKETCH" : "THEIR SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} strip4={strip4} />
       </div>
       {!result && !error && (
         <div className="ticker">
@@ -306,7 +306,7 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
             {tie
               ? names.b === "AI RIVAL" ? "DEAD HEAT! TIES GO TO THE HUMAN." : "DEAD HEAT!"
               : strip4
-                ? winner === "a" ? "YOUR STRIP WINS!" : names.b === "AI RIVAL" ? "THE RIVAL'S STRIP WINS!" : `${names.b}'S STRIP WINS!`
+                ? winner === "a" ? "YOUR COMIC WINS!" : names.b === "AI RIVAL" ? "THE RIVAL'S COMIC WINS!" : `${names.b}'S COMIC WINS!`
                 : winner === "a" ? "YOUR PANEL IS CANON!" : names.b === "AI RIVAL" ? "THE RIVAL TAKES THE PAGE!" : `${names.b} TAKES THE PAGE!`}
           </div>
           {waiting ? <div className="verdict-line wait">{waiting}</div> : <button type="button" className="gold next" onClick={onNext} disabled={busyNext}>{nextLabel}</button>}

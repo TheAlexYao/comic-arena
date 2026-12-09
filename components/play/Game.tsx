@@ -21,7 +21,7 @@ import "./play.css";
 
 // The Full 4-Panel Comic Showdown, one round:
 // slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock: the Panel 4 punchline) -> stage (both
-// complete 4-panel strips, the blind Critic's verdict) -> SEE YOUR COMIC STRIP (/comic/<id>) or PLAY AGAIN.
+// complete 4-panel strips, the blind Critic's verdict) -> SEE YOUR COMIC (/comic/<id>) or PLAY AGAIN.
 type Phase = "slam" | "pick" | "draw" | "stage";
 const SPRINT = 60;
 const REACT = ["Bold line. Bolder choice.", "That is either a pigeon or a lawsuit.", "Keep going, the clock loves drama.", "I have seen worse. On purpose."];
@@ -169,7 +169,7 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
       ideaSeq.current++;
       setThinking(false);
       sfx(user ? "stamp" : "slam");
-      pop(user ? "Locked. Writing and inking both 4-panel strips." : "Time! Pens down, ink up.");
+      pop(user ? "Locked. Writing and inking both 4-panel comics." : "Time! Pens down, ink up.");
       const sketch = pad.current?.exportPng() ?? null;
       setDoodle(sketch);
       const body: Payload = {
@@ -357,7 +357,7 @@ export default function Game({ pack, initialStyle }: { pack: Pack | null; initia
           onRetry={() => { sfx("select"); if (current) return void next(); if (sent) void send(sent); }}
           onNext={next}
           busyNext={publishing}
-          nextLabel={publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC STRIP →"}
+          nextLabel={publishing ? "PRINTING YOUR COMIC…" : "SEE YOUR COMIC →"}
           again={again}
         />
       )}

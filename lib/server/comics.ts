@@ -100,7 +100,7 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
       lastWord: r1.lastWords?.[r1.winner === "a" ? 0 : 1],
       finalScore: { you: r1.a.scores.total, rival: r1.b.scores.total },
       champion: r1.winner === "a" ? "you" : "rival",
-      winnerLabel: r1.winner === "a" ? "YOUR STRIP WINS!" : "AI RIVAL WINS!",
+      winnerLabel: r1.winner === "a" ? "YOUR COMIC WINS!" : "AI RIVAL WINS!",
       mode: "quick",
       styleId: cleanStyle(r1.styleId),
       packSlug: r1.packSlug ?? null,

@@ -5,7 +5,7 @@ import type { GalleryComic } from "@/lib/types";
 
 export const metadata: Metadata = {
   title: "Comic Gallery · Comic Arena",
-  description: "The newest 4-panel comic strips drawn in Comic Arena: Quick Play, 1V1 duels, Party Mode and the live AI Arena.",
+  description: "The newest 4-panel comics drawn in Comic Arena: Quick Play, 1V1 duels, Party Mode and the live AI Arena.",
 };
 
 // Read fresh from Postgres on every visit, so a strip shows up the moment it is printed.

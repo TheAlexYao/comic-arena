@@ -214,7 +214,7 @@ function ComicStrip2({ comic }: { comic: ComicRecord }) {
         </div>
 
         <div className="row">
-          <button type="button" className="gold go" onClick={play}>{playing >= 0 ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
+          <button type="button" className="gold go" onClick={play}>{playing >= 0 ? "STOP THE COMIC" : "PLAY THE COMIC"}</button>
           <button type="button" className={`slabbtn${peek ? " done" : ""}`} aria-pressed={peek} onClick={() => { sfx("flip"); setPeek(!peek); }}>
             {peek ? "HIDE CUT PANELS" : `PEEK ${comic.cut.length} CUT PANEL${comic.cut.length === 1 ? "" : "S"}`}
           </button>

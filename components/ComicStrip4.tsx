@@ -13,9 +13,9 @@ import "./comic.css";
 import "./strip.css";
 
 // The published Full 4-Panel Comic: strip title, badges and the 2K 2x2 strip (no narrator bar, so nothing spoils
-// the joke before Panel 1), plus the Guided View: PLAY THE STRIP zooms Panel 1 -> 2 -> 3 -> 4 inside a square window
-// (scale 2 at each corner), typing each panel's line in the caption bar with its speaker's Ace Attorney-style blips;
-// a silent panel holds for a beat with no blips. Then it zooms back out. PEEK CUT STRIP shows the strips that lost;
+// the joke before Panel 1), plus the Guided View: PLAY THE COMIC zooms Panel 1 -> 2 -> 3 -> 4 inside a square window
+// (scale 2 at each corner), typing each panel's line in the caption bar with its speaker's blips in the style of courtroom-drama games;
+// a silent panel holds for a beat with no blips. Then it zooms back out. PEEK CUT COMIC shows the comics that lost;
 // DOWNLOAD PNG exports title, strip and footer.
 
 const MODE = { quick: "QUICK PLAY", "1v1": "1V1", party: "PARTY MODE", arena: "AI ARENA" } as const;
@@ -25,7 +25,7 @@ const SILENT_BEAT_MS = 1500; // a silent panel holds this long with no blips, so
 export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   const strip = comic.canon[0] as PanelResult;
   const script = strip.script;
-  const title = comic.title ?? script?.title ?? "A COMIC ARENA STRIP";
+  const title = comic.title ?? script?.title ?? "COMIC ARENA";
   const [zoom, setZoom] = useState(-1); // -1 = the whole strip, 0-3 = one panel filling the window
   const [beat, setBeat] = useState<number | null>(null); // the panel in the caption bar, null = the whole strip
   const [playing, setPlaying] = useState(false);
@@ -167,7 +167,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   };
 
   const { you, rival } = comic.finalScore;
-  const headline = comic.winnerLabel ?? (comic.champion === "you" ? "YOUR STRIP WINS!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!");
+  const headline = comic.winnerLabel ?? (comic.champion === "you" ? "YOUR COMIC WINS!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!");
   const again = comic.mode === "1v1" ? "/1v1" : comic.mode === "party" ? "/party" : comic.mode === "arena" ? "/watch" : "/play";
   const p = typeof beat === "number" ? script?.panels[beat] : undefined;
   const silent = typeof beat === "number" && !p?.dialogue;
@@ -203,9 +203,9 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
                 {comic.styleId && <StylePill styleId={comic.styleId} always />}
               </span>
             </div>
-            <div className="s4view" onClick={() => !playing && openLightbox()} role="button" tabIndex={0} aria-label="Zoom into the strip" onKeyDown={(e) => e.key === "Enter" && openLightbox()}>
+            <div className="s4view" onClick={() => !playing && openLightbox()} role="button" tabIndex={0} aria-label="Zoom into the comic" onKeyDown={(e) => e.key === "Enter" && openLightbox()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={strip.imageUrl} alt={`${title}: a 4-panel comic strip by ${strip.who}`} style={quadrant(zoom)} />
+              <img src={strip.imageUrl} alt={`${title}: a 4-panel comic by ${strip.who}`} style={quadrant(zoom)} />
               {zoom >= 0 && <b className="s4n">{zoom + 1}</b>}
               <span className="s4win">WINNER · {strip.who}</span>
             </div>
@@ -222,12 +222,12 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
                 <button key={i} type="button" className={beat === i ? "on" : ""} aria-pressed={beat === i} aria-label={`Panel ${i + 1}`} onClick={() => jump(i)}>{i + 1}</button>
               ))}
             </div>
-            <button type="button" className="gold go" onClick={play}>{playing ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
+            <button type="button" className="gold go" onClick={play}>{playing ? "STOP THE COMIC" : "PLAY THE COMIC"}</button>
             <div className="row">
               <button type="button" className="slabbtn" onClick={openLightbox}>ZOOM IN</button>
               {comic.cut.length > 0 && (
                 <button type="button" className={`slabbtn${peek ? " done" : ""}`} aria-pressed={peek} onClick={() => { sfx("flip"); setPeek(!peek); }}>
-                  {peek ? "HIDE CUT STRIP" : comic.cut.length === 1 ? "PEEK CUT STRIP" : `PEEK ${comic.cut.length} CUT STRIPS`}
+                  {peek ? "HIDE CUT COMIC" : comic.cut.length === 1 ? "PEEK CUT COMIC" : `PEEK ${comic.cut.length} CUT COMICS`}
                 </button>
               )}
               <button type="button" className={`slabbtn${done === "copy" ? " done" : ""}`} onClick={copy}>{done === "copy" ? "LINK COPIED!" : "COPY SHARE LINK"}</button>
@@ -239,13 +239,13 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
         </div>
 
         {peek && (
-          <section className="cuts" aria-label="The strips that were cut">
+          <section className="cuts" aria-label="The comics that were cut">
             <h2>THE CUTTING ROOM FLOOR</h2>
             <div className="cut4">
               {comic.cut.map((c, i) => (
                 <figure key={i} className="cutstrip">
                   {c.script && <div className="s4title">{c.script.title}</div>}
-                  <StripThumb strip={c} alt={`Cut strip by ${c.who}`} badge={`CUT · ${c.who}`} onOpen={stop}>
+                  <StripThumb strip={c} alt={`Cut comic by ${c.who}`} badge={`CUT · ${c.who}`} onOpen={stop}>
                     <span className="cutstamp">CUT!</span>
                   </StripThumb>
                   <figcaption>{c.who} · {c.scores.total} PTS</figcaption>
@@ -257,7 +257,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
         )}
         <SoundControls />
       </div>
-      {lightbox && <StripLightbox strip={strip} alt={`${title}: 4-panel strip`} badge={`WINNER · ${strip.who}`} onClose={closeLightbox} />}
+      {lightbox && <StripLightbox strip={strip} alt={`${title}: 4-panel comic`} badge={`WINNER · ${strip.who}`} onClose={closeLightbox} />}
     </main>
   );
 }

@@ -217,7 +217,7 @@ export async function POST(req: Request) {
       } catch (e) {
         if (!drawing) void refundRound(ip); // nothing was drawn yet, so the player keeps the round
         console.error("[round] failed:", (e as Error).message);
-        write(JSON.stringify({ error: "The printing press jammed while inking your strip. Hit TRY AGAIN." }));
+        write(JSON.stringify({ error: "The printing press jammed while inking your comic. Hit TRY AGAIN." }));
       } finally {
         clearInterval(beat);
         try {

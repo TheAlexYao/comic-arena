@@ -18,8 +18,8 @@ import "./rooms.css";
 type Kind = "1v1" | "party";
 
 const COPY: Record<Kind, { title: string; lede: string }> = {
-  "1v1": { title: "1V1 DUEL", lede: "Same card, two artists, one blind Critic. Two rounds, one comic strip." },
-  party: { title: "PARTY MODE", lede: "The TV is the stage, phones are the controllers. 3 to 6 friends draw, then vote for the funniest 4-panel strip." },
+  "1v1": { title: "1V1 DUEL", lede: "Same card, two artists, one blind Critic. One round, one 4-panel comic." },
+  party: { title: "PARTY MODE", lede: "The TV is the stage, phones are the controllers. 3 to 6 friends draw, then vote for the funniest 4-panel comic." },
 };
 
 export default function ModeLobby({ kind }: { kind: Kind }) {

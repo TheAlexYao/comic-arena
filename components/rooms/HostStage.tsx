@@ -20,7 +20,7 @@ import "./rooms.css";
 // Critic's crowd line and the WINNER! stamp, and finally the Party Champion podium.
 
 const PRESS = ["INKING OUTLINES", "LAYING HALFTONES", "LETTERING SPEECH BUBBLES", "PRINTING EVERY PLATE"];
-const PRESS4 = ["WRITING EVERY STRIP", "INKING 2K PAGES", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
+const PRESS4 = ["WRITING EVERY COMIC", "INKING 2K PAGES", "LETTERING EVERY BUBBLE", "THE CRITIC IS READING"];
 
 function Badge({ p, tag }: { p: RoomPlayerView; tag?: string | null }) {
   return (
@@ -51,11 +51,11 @@ function Panels({ panels, reveal, maxVotes, strip4 }: { panels: RoomPanelView[];
         <figure key={p.id} className={`tvpanel${reveal && p.isWinner ? " win" : ""}${reveal && !p.isWinner ? " lose" : ""}`}>
           {reveal && p.isWinner && <div className="burst" aria-hidden="true"><i className="b0" /><i className="b1" /><i className="b2" /></div>}
           <div className="frame">
-            {strip4 && <div className="s4title"><b>STRIP {p.letter}</b> {p.script?.title ?? ""}</div>}
+            {strip4 && <div className="s4title"><b>COMIC {p.letter}</b> {p.script?.title ?? ""}</div>}
             {!strip4 && <NarratorBox text={p.narrator} />}
             <div className="pic">
               {strip4 ? (
-                <StripThumb strip={p} alt={`Strip ${p.letter}${p.script ? `: ${p.script.title}` : ""}`} badge={reveal && p.name ? `STRIP ${p.letter} · ${p.name}` : `STRIP ${p.letter}`}>
+                <StripThumb strip={p} alt={`Comic ${p.letter}${p.script ? `: ${p.script.title}` : ""}`} badge={reveal && p.name ? `COMIC ${p.letter} · ${p.name}` : `COMIC ${p.letter}`}>
                   <b className="letter">{p.letter}</b>
                 </StripThumb>
               ) : (
@@ -237,12 +237,12 @@ export default function HostStage({ code }: { code: string }) {
     body = (
       <div className="tvpress">
         <h1 className="inked">STOP THE PRESSES!</h1>
-        <p className="sub">{strip4 ? "Every 4-panel strip is inking on Nano Banana 3 at once, in 2K." : "Every panel is inking on Nano Banana 3 at once."}</p>
+        <p className="sub">{strip4 ? "Every 4-panel comic is inking on Nano Banana 3 at once, in 2K." : "Every panel is inking on Nano Banana 3 at once."}</p>
         <div className="plates">
           {view.players.map((p, i) => (
             <div key={p.id} className="plate" style={{ "--pc": p.color, "--i": i } as React.CSSProperties}>
               <span className="tone" />
-              <b>{strip4 ? "STRIP" : "PLATE"} {String.fromCharCode(65 + i)}</b>
+              <b>{strip4 ? "COMIC" : "PLATE"} {String.fromCharCode(65 + i)}</b>
             </div>
           ))}
         </div>
@@ -254,7 +254,7 @@ export default function HostStage({ code }: { code: string }) {
     body = (
       <div className={`tvvote${reveal ? " reveal" : ""}`}>
         <div className="tvhead">
-          <h1 className="inked">{reveal ? (win ? (strip4 ? `${win.name}'S STRIP WINS!` : `${win.name} TAKES THE PAGE!`) : "THE VOTES ARE IN!") : strip4 ? "VOTE ON YOUR PHONE: FUNNIEST STRIP?" : "VOTE ON YOUR PHONE: FUNNIEST PANEL?"}</h1>
+          <h1 className="inked">{reveal ? (win ? (strip4 ? `${win.name}'S COMIC WINS!` : `${win.name} TAKES THE PAGE!`) : "THE VOTES ARE IN!") : strip4 ? "VOTE ON YOUR PHONE: FUNNIEST COMIC?" : "VOTE ON YOUR PHONE: FUNNIEST PANEL?"}</h1>
           {!reveal && <Pie left={voteLeft} total={VOTE_SECONDS} />}
           {reveal && (
             <button type="button" className="gold next" disabled={busy} onClick={() => void act({ type: "next" })}>

@@ -1,5 +1,5 @@
 // Guided View helpers for 4-panel strips: which quadrant of the 2x2 image each panel is, and which blip voice
-// each speaker gets, shared by the comic page's PLAY THE STRIP and the tap-to-zoom lightbox.
+// each speaker gets, shared by the comic page's PLAY THE COMIC and the tap-to-zoom lightbox.
 import type { Voice } from "@/lib/client/audio";
 import type { StripScript } from "@/lib/types";
 

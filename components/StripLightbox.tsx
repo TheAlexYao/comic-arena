@@ -27,8 +27,8 @@ export interface LightboxAction {
 interface Props {
   strip: StripLike;
   alt: string;
-  badge?: string; // "STRIP B", "WINNER", ...
-  action?: LightboxAction; // the phone's VOTE STRIP B
+  badge?: string; // "COMIC B", "WINNER", ...
+  action?: LightboxAction; // the phone's VOTE COMIC B
   onClose: () => void;
   opener?: HTMLElement | null; // where focus returns on close (Safari does not focus a clicked button)
 }
@@ -79,15 +79,15 @@ export function StripLightbox({ strip, alt, badge, action, onClose, opener }: Pr
     ? beat.dialogue
       ? { who: `PANEL ${panel + 1} · ${speakerLabel(beat.speaker) || "SPEAKER"}`, text: `“${beat.dialogue}”` }
       : { who: `PANEL ${panel + 1} · SILENT BEAT`, text: "(silent beat)" }
-    : { who: script?.title ?? "THE WHOLE STRIP", text: "Tap a panel to zoom in." };
+    : { who: script?.title ?? "THE WHOLE COMIC", text: "Tap a panel to zoom in." };
 
   return createPortal(
-    <div className="lbx" role="dialog" aria-modal="true" aria-label={`Zoomed strip: ${alt}`} onClick={onClose}>
+    <div className="lbx" role="dialog" aria-modal="true" aria-label={`Zoomed comic: ${alt}`} onClick={onClose}>
       <div className="lbx-box" ref={box} onClick={(e) => e.stopPropagation()}>
         <div className="lbx-top">
           {badge && <b className="lbx-badge">{badge}</b>}
           <span className="lbx-hint">TAP A PANEL · ← → TO STEP</span>
-          <button ref={closeBtn} type="button" className="lbx-x" onClick={onClose} aria-label="Close the zoomed strip">✕</button>
+          <button ref={closeBtn} type="button" className="lbx-x" onClick={onClose} aria-label="Close the zoomed comic">✕</button>
         </div>
         <div className="lbx-view" onClick={tap}>
           {/* eslint-disable-next-line @next/next/no-img-element */}

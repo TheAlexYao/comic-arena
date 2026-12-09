@@ -455,19 +455,19 @@ export const STRIP_TITLE_MAX = 48;
 export const ARCHETYPES = [
   {
     id: "bait-and-switch",
-    rule: 'BAIT-AND-SWITCH TWIST (in the spirit of Perry Bible Fellowship or Extra Fabulous Comics): Panels 1 and 2 play it completely straight. Panel 3 is a SILENT close-up reaction beat (dialogue ""): one stare that says everything. Panel 4 hits a dark-ish, petty or completely unexpected twist that reframes the whole strip.',
+    rule: 'BAIT-AND-SWITCH TWIST (deadpan dark-webcomic rhythm: an innocent, wholesome-looking setup that swerves hard into a shocking reveal): Panels 1 and 2 play it completely straight. Panel 3 is a SILENT close-up reaction beat (dialogue ""): one stare that says everything. Panel 4 hits a dark-ish, petty or completely unexpected twist that reframes the whole strip.',
   },
   {
     id: "delusional-gaslighting",
-    rule: "DELUSIONAL GASLIGHTING (in the spirit of I Think You Should Leave): one character does something completely unhinged and aggressively acts like everyone else is being weird and rude for mentioning it. They never admit anything. Panel 4 has them double down even harder.",
+    rule: "DELUSIONAL GASLIGHTING (cringe sketch-comedy rhythm: a confident oddball gets caught and escalates instead of backing down): one character does something completely unhinged and aggressively acts like everyone else is being weird and rude for mentioning it. They never admit anything. Panel 4 has them double down even harder.",
   },
   {
     id: "petty-insecurity",
-    rule: "PAINFULLY PETTY HUMAN INSECURITY (in the spirit of Curb Your Enthusiasm): a huge or bizarre situation gets totally derailed because someone is hung up on an embarrassingly petty ego issue: cheapness, a tiny slight, weird pride. Panel 4 shows the petty thing winning over the big thing.",
+    rule: "PAINFULLY PETTY HUMAN INSECURITY (social-etiquette cringe rhythm: a tiny breach of manners spirals wildly out of proportion): a huge or bizarre situation gets totally derailed because someone is hung up on an embarrassingly petty ego issue: cheapness, a tiny slight, weird pride. Panel 4 shows the petty thing winning over the big thing.",
   },
   {
     id: "slapstick-escalation",
-    rule: 'VISUAL SLAPSTICK ESCALATION (in the spirit of Cyanide & Happiness): minimal dialogue, with at least one panel completely silent (dialogue ""). Pure visual escalation and cursed facial expressions, each panel one step worse, ending in a physical disaster or a ridiculous triumph in Panel 4.',
+    rule: 'VISUAL SLAPSTICK ESCALATION (crude, fast, cartoonishly dark gag-comic rhythm): minimal dialogue, with at least one panel completely silent (dialogue ""). Pure visual escalation and cursed facial expressions, each panel one step worse, ending in a physical disaster or a ridiculous triumph in Panel 4.',
   },
 ] as const;
 export type ArchetypeId = (typeof ARCHETYPES)[number]["id"];
@@ -720,7 +720,7 @@ export interface CanonPanel {
  */
 export async function stripClosing(opts: { blackCard: string; p1: CanonPanel; p2: CanonPanel }): Promise<{ text: string; model: string | null; degraded: boolean }> {
   const { blackCard, p1, p2 } = opts;
-  const fallback = p2.bubble ? `"${clip(p2.bubble, 60)}" is how you end a strip. Frame it.` : "Two panels, one story, and not a single wasted line of ink.";
+  const fallback = p2.bubble ? `"${clip(p2.bubble, 60)}" is how you end a comic. Frame it.` : "Two panels, one story, and not a single wasted line of ink.";
   if (!p1.image || !p2.image) return { text: fallback, model: null, degraded: true };
   const out = await think(
     CLOSING_PLAN,

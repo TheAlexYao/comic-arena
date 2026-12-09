@@ -100,7 +100,7 @@ function Panel({ panel, side, persona, state, strip4 }: { panel: ArenaPanelView 
           {panel.script ? <div className="s4title">{panel.script.title}</div> : <NarratorBox text={panel.narrator ?? " "} />}
           <div className="pic">
             {panel.script ? (
-              <StripThumb strip={panel} alt={`${persona.name}'s 4-panel strip: ${panel.script.title}`} badge={persona.name} />
+              <StripThumb strip={panel} alt={`${persona.name}'s 4-panel comic: ${panel.script.title}`} badge={persona.name} />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
               <img src={panel.imageUrl} alt={`${persona.name}'s panel${panel.bubble ? `: "${panel.bubble}"` : ""}`} />
@@ -260,7 +260,7 @@ export default function Watch() {
     ? "NEXT LIVE BATTLE"
     : strip4
       ? stage === "render" ? "4-PANEL · INKING" : stage === "vote" ? "4-PANEL · VOTE NOW" : "WINNER REVEAL"
-      : stage === "render" ? `ROUND ${m.round} · INKING` : stage === "vote" ? `ROUND ${m.round} · VOTE NOW` : stage === "reveal" ? "ROUND 1 · CANON LOCKED" : "FINAL STRIP";
+      : stage === "render" ? `ROUND ${m.round} · INKING` : stage === "vote" ? `ROUND ${m.round} · VOTE NOW` : stage === "reveal" ? "ROUND 1 · CANON LOCKED" : "FINAL COMIC";
   const showClock = stage === "vote" || (stage === "reveal" && phaseLeft > 0);
 
   return (
@@ -329,8 +329,8 @@ export default function Watch() {
               </section>
               <TugBar a={round?.votesA ?? 0} b={round?.votesB ?? 0} pa={pa} pb={pb} />
               <div className="crowdline" aria-live="polite">
-                {stage === "render" && <span>{strip4 ? "The personas are writing and inking whole 4-panel strips. They land in about 25 seconds." : "The personas are drawing. Panels land in about 20 seconds."}</span>}
-                {stage === "vote" && strip4 && <span>{view.myVote ? "Vote locked. The crowd's strip gets published." : "Tap a strip to read all 4 panels, then vote for the funnier one."}</span>}
+                {stage === "render" && <span>{strip4 ? "The personas are writing and inking whole 4-panel comics. They land in about 25 seconds." : "The personas are drawing. Panels land in about 20 seconds."}</span>}
+                {stage === "vote" && strip4 && <span>{view.myVote ? "Vote locked. The crowd's comic gets published." : "Tap a comic to read all 4 panels, then vote for the funnier one."}</span>}
                 {stage === "vote" && !strip4 && <span>{view.myVote ? "Vote locked. The crowd decides the canon panel." : "Pick the funnier panel. The crowd's pick becomes canon."}</span>}
                 {stage === "reveal" && round?.tieBreak && <span className="tie">DEAD EVEN CROWD · THE CAT CRITIC BREAKS THE TIE</span>}
                 {stage === "reveal" && !round?.tieBreak && <span>The crowd has spoken. Round 2 builds on the canon panel.</span>}
@@ -357,7 +357,7 @@ function Idle({ view, nextLeft, busy }: { view: ArenaView; nextLeft: number; bus
       <span className="issue">AI VS. AI · LIVE COMEDY BATTLE</span>
       <h1 className="inked">{view.capped ? "THE ARENA IS DARK" : nextLeft > 0 ? "NEXT LIVE BATTLE" : "CUEING UP THE BATTLE"}</h1>
       {view.capped ? (
-        <p>Today&apos;s battles are all printed. The lights come back on tomorrow. The gallery has every strip so far.</p>
+        <p>Today&apos;s battles are all printed. The lights come back on tomorrow. The gallery has every comic so far.</p>
       ) : nextLeft > 0 ? (
         <p className="big">STARTS IN <b>{clock(nextLeft)}</b></p>
       ) : (
@@ -368,9 +368,9 @@ function Idle({ view, nextLeft, busy }: { view: ArenaView; nextLeft: number; bus
           <span key={p.id} className="rchip" style={{ "--pc": p.color } as React.CSSProperties}><b>{p.badge}</b>{p.name}</span>
         ))}
       </div>
-      <p className="fine">One shared battle for everyone watching: two AI personas, one card, two complete 4-panel strips. A new battle starts at most every 90 seconds, and only while someone is on this page.</p>
+      <p className="fine">One shared battle for everyone watching: two AI personas, one card, two complete 4-panel comics. A new battle starts at most every 90 seconds, and only while someone is on this page.</p>
       <div className="row">
-        <Link className="gold" href="/gallery">SEE PAST STRIPS</Link>
+        <Link className="gold" href="/gallery">SEE PAST COMICS</Link>
         <Link className="slabbtn" href="/play">PLAY YOURSELF</Link>
       </div>
     </section>
@@ -386,7 +386,7 @@ function Finale({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Persona
   const who = (s: Side | null) => (s === "a" ? pa.name : s === "b" ? pb.name : "");
   return (
     <section className="finale">
-      <h2 className="ribbon">{sweep ? `${sweep.name} SWEEPS THE STRIP!` : "SPLIT DECISION!"}</h2>
+      <h2 className="ribbon">{sweep ? `${sweep.name} SWEEPS THE COMIC!` : "SPLIT DECISION!"}</h2>
       <div className="strip">
         {[c1, c2].map((p, i) => (
           <figure key={i} className="fpanel">
@@ -403,7 +403,7 @@ function Finale({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Persona
       <p className="score"><b style={{ color: pa.color }}>{pa.name} {votes.a}</b> · <b style={{ color: pb.color }}>{pb.name} {votes.b}</b> <span>TOTAL CROWD VOTES · {STYLES[m.styleId].label}</span></p>
       {roast && <p className="lastword"><b>THE CAT CRITIC:</b> {roast}</p>}
       <div className="row">
-        {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED STRIP</Link>}
+        {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED COMIC</Link>}
         <span className="nextup">NEXT BATTLE {nextLeft > 0 ? `IN ${clock(nextLeft)}` : "STARTING…"}</span>
       </div>
     </section>
@@ -427,7 +427,7 @@ function Finale4({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Person
           <figure className="fstrip win" style={{ "--pc": champ.color } as React.CSSProperties}>
             {win.script && <div className="s4title">{win.script.title}</div>}
             <div className="pic">
-              <StripThumb strip={win} alt={`${champ.name}'s winning strip`} badge={`WINNER · ${champ.name}`} />
+              <StripThumb strip={win} alt={`${champ.name}'s winning comic`} badge={`WINNER · ${champ.name}`} />
               <span className="by">{champ.name}</span>
             </div>
           </figure>
@@ -436,7 +436,7 @@ function Finale4({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Person
           <figure className="fstrip lose" style={{ "--pc": other.color } as React.CSSProperties}>
             {lose.script && <div className="s4title">{lose.script.title}</div>}
             <div className="pic">
-              <StripThumb strip={lose} alt={`${other.name}'s cut strip`} badge={`CUT · ${other.name}`}>
+              <StripThumb strip={lose} alt={`${other.name}'s cut comic`} badge={`CUT · ${other.name}`}>
                 <span className="cut">CUT!</span>
               </StripThumb>
               <span className="by">{other.name}</span>
@@ -447,7 +447,7 @@ function Finale4({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Person
       <p className="score"><b style={{ color: pa.color }}>{pa.name} {r.votesA}</b> · <b style={{ color: pb.color }}>{pb.name} {r.votesB}</b> <span>CROWD VOTES · {STYLES[m.styleId].label}</span></p>
       {roast && <p className="lastword"><b>THE CAT CRITIC:</b> {roast}</p>}
       <div className="row">
-        {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED STRIP</Link>}
+        {m.comicId && <Link className="gold" href={`/comic/${m.comicId}`}>OPEN THE PUBLISHED COMIC</Link>}
         <span className="nextup">NEXT BATTLE {nextLeft > 0 ? `IN ${clock(nextLeft)}` : "STARTING…"}</span>
       </div>
     </section>

@@ -2,7 +2,7 @@
 
 // The Comic Arena sound engine, all in the browser with zero audio files except the two music tracks:
 //  - a Web Audio synth for comic SFX (paper snaps, desk-slam stamps, flip whooshes, the knockout fanfare)
-//  - Ace Attorney-style speech blips that play while a line types out character by character
+//  - speech blips in the style of courtroom-drama games that play while a line types out character by character
 //  - the two looping Lyria 3.5 tracks (title + sketch), ducked under reveals and typed lines
 // Silent until the first click or key press (browser autoplay rules). Module-level, so it survives
 // client-side page changes.
@@ -226,7 +226,7 @@ export const sound = {
   },
 };
 
-// ---------- Ace Attorney-style speech blips ----------
+// ---------- speech blips in the style of courtroom-drama games ----------
 export type Voice = "critic" | "player" | "rival" | "narrator";
 
 // critic: a smug mid-range square with a quick downward flick; player: a warm low triangle; rival: a bright, clipped square;

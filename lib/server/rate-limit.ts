@@ -101,6 +101,7 @@ const packBallots = limiter("packballot", BALLOT_CAP, 10 * 365 * 24 * 60 * 60);
 export const takeRound = rounds.take;
 export const refundRound = rounds.refund;
 export const takeIdea = ideas.take;
+export const refundIdea = ideas.refund;
 export const takeRoom = rooms.take;
 export const refundRoom = rooms.refund;
 export const takeJoin = joins.take;
@@ -113,6 +114,90 @@ export const takeBallot = (ip: string, ballot: string) => ballots.take(`${ip}|${
 export const refundBallot = (ip: string, ballot: string) => ballots.refund(`${ip}|${ballot}`);
 export const takePackBallot = (ip: string, slug: string) => packBallots.take(`${ip}|${slug}`);
 export const refundPackBallot = (ip: string, slug: string) => packBallots.refund(`${ip}|${slug}`);
+
+// --- global daily spend caps ---------------------------------------------------------------------------------
+// One counter per UTC day for the whole site, on top of the per-IP hourly budgets above, so the worst-case AI bill
+// for a day has a hard ceiling no matter how many visitors arrive. The counters reuse public.rate_limits with keys
+// like global:matches:2026-12-09 (a new key each UTC day, so no reset logic; the hourly sweep clears old days).
+// A take is one conditional upsert: the counter only goes up while it is under the cap, so concurrent requests can
+// never push it past the cap, and a request that finds the cap spent changes nothing.
+
+/** The friendly answer when today's comic press budget is spent. */
+export const DAILY_CAP_MESSAGE = "The comic press hit today's daily limit. Browse the Gallery or come back tomorrow!";
+
+const capOf = (env: string | undefined, fallback: number) => {
+  const n = Math.floor(Number(env));
+  return Number.isFinite(n) && n >= 1 ? n : fallback;
+};
+const DAILY_CAPS = {
+  matches: capOf(process.env.DAILY_MATCH_CAP, 80),
+  forge: capOf(process.env.DAILY_FORGE_CAP, 50),
+  ideas: capOf(process.env.DAILY_IDEA_CAP, 400),
+} as const;
+type DailyBucket = keyof typeof DAILY_CAPS;
+
+const dayKey = (bucket: DailyBucket) => `global:${bucket}:${new Date().toISOString().slice(0, 10)}`;
+const secondsToUtcMidnight = () => {
+  const now = new Date();
+  const next = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1);
+  return Math.max(1, Math.ceil((next - now.getTime()) / 1000));
+};
+const dailyMemory = new Map<string, number>();
+
+async function takeDaily(bucket: DailyBucket): Promise<Budget> {
+  const key = dayKey(bucket);
+  const cap = DAILY_CAPS[bucket];
+  const spent: Budget = { ok: false, remaining: 0, retryAfterSec: secondsToUtcMidnight() };
+  if (hasDb()) {
+    try {
+      const rows = await sql<{ hits: number }>(
+        `insert into public.rate_limits as r (bucket_key, window_start, hits) values ($1, now(), 1)
+         on conflict (bucket_key) do update set hits = r.hits + 1 where r.hits < $2
+         returning hits`,
+        [key, cap],
+      );
+      if (!rows.length) {
+        console.warn(`[daily-cap] ${key} spent (cap ${cap})`);
+        return spent;
+      }
+      return { ok: true, remaining: cap - rows[0].hits, retryAfterSec: 0 };
+    } catch (e) {
+      console.warn(`[daily-cap] database unavailable, using memory: ${(e as Error).message}`);
+    }
+  }
+  const used = dailyMemory.get(key) ?? 0;
+  if (used >= cap) return spent;
+  dailyMemory.set(key, used + 1);
+  if (dailyMemory.size > 50) for (const k of dailyMemory.keys()) if (!k.endsWith(key.slice(-10))) dailyMemory.delete(k);
+  return { ok: true, remaining: cap - used - 1, retryAfterSec: 0 };
+}
+
+async function refundDaily(bucket: DailyBucket): Promise<void> {
+  const key = dayKey(bucket);
+  const used = dailyMemory.get(key);
+  if (used) dailyMemory.set(key, used - 1);
+  if (hasDb()) await sql("update public.rate_limits set hits = greatest(hits - 1, 0) where bucket_key = $1", [key]).catch(() => {});
+}
+
+/** Whether today's shared match budget still has room, without spending any of it. */
+export async function dailyMatchesLeft(): Promise<boolean> {
+  const key = dayKey("matches");
+  if (hasDb()) {
+    try {
+      const [row] = await sql<{ hits: number }>("select hits from public.rate_limits where bucket_key = $1", [key]);
+      return (row?.hits ?? 0) < DAILY_CAPS.matches;
+    } catch {}
+  }
+  return (dailyMemory.get(key) ?? 0) < DAILY_CAPS.matches;
+}
+
+/** One new Quick Play round or 1V1/Party render from today's shared budget (DAILY_MATCH_CAP). */
+export const takeDailyMatch = () => takeDaily("matches");
+export const refundDailyMatch = () => refundDaily("matches");
+/** One Custom Deck Forge run from today's budget (DAILY_FORGE_CAP). */
+export const takeDailyForge = () => takeDaily("forge");
+/** One IDEA bubble from today's budget (DAILY_IDEA_CAP). */
+export const takeDailyIdea = () => takeDaily("ideas");
 
 /** The standard 429 answer. */
 export const tooMany = (b: Budget, message: string) => Response.json({ error: message }, { status: 429, headers: { "retry-after": String(b.retryAfterSec) } });

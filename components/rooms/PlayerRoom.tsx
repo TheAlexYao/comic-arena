@@ -93,7 +93,7 @@ export default function PlayerRoom({ code }: { code: string }) {
   }, [view?.players.length]);
 
   // The paid steps: every screen offers to run them; the server's lease lets exactly one do the work.
-  usePress(code, token, "render", stage === "render", refresh);
+  const pressCapped = usePress(code, token, "render", stage === "render", refresh);
   usePress(code, token, "publish", stage === "publishing", refresh);
 
   // A finished 1V1 goes straight to its published strip.
@@ -249,7 +249,7 @@ export default function PlayerRoom({ code }: { code: string }) {
     body = (
       <div className="phonewait">
         <h1 className="inked">SENT TO THE PRESS! EYES ON THE TV</h1>
-        <p className="big">{strip4 ? "Every 4-panel comic is inking at once." : "Every panel is inking at once."}</p>
+        <p className="big">{pressCapped ?? (strip4 ? "Every 4-panel comic is inking at once." : "Every panel is inking at once.")}</p>
       </div>
     );
   } else if (stage === "vote" && strip4) {

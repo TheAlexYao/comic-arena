@@ -5,7 +5,7 @@ import { ROOM_CODE } from "@/lib/rooms";
 import { suggestBubble } from "@/lib/server/comedy";
 import { hasDb } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
-import { clientIp, takeIdea, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, refundIdea, takeDailyIdea, takeIdea, tooMany } from "@/lib/server/rate-limit";
 import { fillOf, loadRoom, roundCard } from "@/lib/server/rooms";
 import { deckOf, packCards } from "@/lib/server/packs";
 import { getJson } from "@/lib/server/storage";
@@ -72,8 +72,15 @@ export async function POST(req: Request) {
   const white = typeof body.whiteCardId === "string" ? deck.findWhite(body.whiteCardId) : undefined;
   if (body.whiteCardId && !white) return bad("Unknown White Card.");
 
-  const budget = await takeIdea(clientIp(req));
+  const ip = clientIp(req);
+  const budget = await takeIdea(ip);
   if (!budget.ok) return tooMany(budget, "The idea department is on a smoke break. Write your own for now.");
+  // The site-wide daily budget, taken after every validation; if it is spent, the player keeps their hourly idea.
+  const daily = await takeDailyIdea();
+  if (!daily.ok) {
+    void refundIdea(ip);
+    return tooMany(daily, "The idea department hit today's daily limit. Write your own bubble, or come back tomorrow!");
+  }
 
   const t0 = Date.now();
   const idea = await suggestBubble({ card, fill: white?.text ?? null, panelOne, strip4 });

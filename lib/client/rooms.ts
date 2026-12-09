@@ -51,7 +51,11 @@ export async function post<T = Record<string, unknown>>(url: string, body: unkno
   });
   const json = await readJson(res);
   // Render and publish stream back as 200 and report a late failure as `{ error }`, so check both.
-  if (!res.ok || typeof json.error === "string") throw new Error(typeof json.error === "string" ? json.error : "The press room is not answering. Try again.");
+  if (!res.ok || typeof json.error === "string") {
+    const err = new Error(typeof json.error === "string" ? json.error : "The press room is not answering. Try again.");
+    // `capped`: the site's daily comic budget is spent (HTTP 429, or a streamed `{ error, capped }`).
+    throw Object.assign(err, { status: res.status, capped: json.capped === true || res.status === 429 });
+  }
   return json as T;
 }
 
@@ -118,8 +122,10 @@ export function useCountdown(deadline: number | null, now: () => number): number
  * Keep calling a lease-guarded step (render or publish) while the room sits in it. The server lets exactly one
  * call do the work; the rest answer `{ busy }` at once, and a stuck lease is taken over after it runs out.
  */
-export function usePress(code: string, token: string | null, kind: "render" | "publish", active: boolean, onDone: () => void) {
+export function usePress(code: string, token: string | null, kind: "render" | "publish", active: boolean, onDone: () => void): string | null {
   const done = useRef(onDone);
+  // The server's message when the site's daily comic budget is spent; the room keeps checking back slowly.
+  const [capped, setCapped] = useState<string | null>(null);
   useEffect(() => {
     done.current = onDone;
   }, [onDone]);
@@ -128,11 +134,18 @@ export function usePress(code: string, token: string | null, kind: "render" | "p
     let stop = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
     const go = async () => {
+      let wait = 9_000;
       try {
         const out = await post<{ result?: string; busy?: boolean }>(`/api/rooms/${code}/${kind}`, {}, token);
+        if (!stop) setCapped(null);
         if (!stop && out.result) done.current();
-      } catch {}
-      if (!stop) timer = setTimeout(go, 9_000);
+      } catch (e) {
+        if (!stop && (e as { capped?: boolean }).capped) {
+          setCapped((e as Error).message);
+          wait = 60_000;
+        }
+      }
+      if (!stop) timer = setTimeout(go, wait);
     };
     void go();
     return () => {
@@ -140,4 +153,5 @@ export function usePress(code: string, token: string | null, kind: "render" | "p
       clearTimeout(timer);
     };
   }, [active, code, token, kind]);
+  return active ? capped : null;
 }

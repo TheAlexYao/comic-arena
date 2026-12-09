@@ -5,7 +5,7 @@ import { cleanStyle, type StyleId } from "@/lib/styles";
 import { judgeStrips, writePlayerStrip, writeRivalStrip } from "@/lib/server/comedy";
 import { renderDeadline, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { fourPanelPrompt } from "@/lib/server/prompts";
-import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
+import { clientIp, DAILY_CAP_MESSAGE, refundDailyMatch, refundRound, takeDailyMatch, takeRound, tooMany } from "@/lib/server/rate-limit";
 import { countPlayOnce, deckOf, packCards } from "@/lib/server/packs";
 import { recordRoundOnce } from "@/lib/server/stats";
 import { getJson, putJsonOnce } from "@/lib/server/storage";
@@ -92,6 +92,13 @@ export async function POST(req: Request) {
       { error: `The presses need a breather. You can play another round in about ${Math.ceil(budget.retryAfterSec / 60)} min.` },
       { status: 429, headers: { "retry-after": String(budget.retryAfterSec) } },
     );
+  }
+  // The site-wide daily budget, shared with 1V1/Party renders. Taken last, after every check that could reject the
+  // request, so a malformed or cached request never spends it; if it is spent, the player keeps their hourly round.
+  const daily = await takeDailyMatch();
+  if (!daily.ok) {
+    void refundRound(ip);
+    return tooMany(daily, DAILY_CAP_MESSAGE);
   }
 
   const t0 = Date.now();
@@ -215,7 +222,11 @@ export async function POST(req: Request) {
       try {
         write(JSON.stringify(await play()));
       } catch (e) {
-        if (!drawing) void refundRound(ip); // nothing was drawn yet, so the player keeps the round
+        if (!drawing) {
+          // nothing was drawn yet, so the player keeps the round and the site keeps its daily budget
+          void refundRound(ip);
+          void refundDailyMatch();
+        }
         console.error("[round] failed:", (e as Error).message);
         write(JSON.stringify({ error: "The printing press jammed while inking your comic. Hit TRY AGAIN." }));
       } finally {

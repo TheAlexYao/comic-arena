@@ -40,7 +40,7 @@ import type { ComicRecord, PanelResult, Scores, StripFormat } from "@/lib/types"
 //     a lease runs out after LEASE_SECONDS, and a step gives up after MAX_ATTEMPTS leases.
 
 const COOLDOWN_SECONDS = Math.max(30, Number(process.env.ARENA_COOLDOWN_SECONDS) || 90);
-const DAILY_MATCH_CAP = Math.max(1, Number(process.env.ARENA_DAILY_MATCH_CAP) || 150);
+const DAILY_MATCH_CAP = Math.max(1, Number(process.env.ARENA_DAILY_MATCH_CAP) || 30); // ~$6/day worst case, about 50 min of live battles
 const LEASE_SECONDS = 75; // longer than the 60-second function limit
 const MAX_ATTEMPTS = 3;
 const STALE_MINUTES = 10; // a live match untouched this long is abandoned (no AI call), so a new one can start

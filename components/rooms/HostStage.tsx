@@ -102,7 +102,7 @@ export default function HostStage({ code }: { code: string }) {
     music.use("sketch");
   }, []);
 
-  usePress(code, token, "render", stage === "render", refresh);
+  const pressCapped = usePress(code, token, "render", stage === "render", refresh);
   usePress(code, token, "publish", stage === "publishing", refresh);
 
   // Comic SFX as the room fills, as phones lock in and as votes land.
@@ -237,7 +237,7 @@ export default function HostStage({ code }: { code: string }) {
     body = (
       <div className="tvpress">
         <h1 className="inked">STOP THE PRESSES!</h1>
-        <p className="sub">{strip4 ? "Every 4-panel comic is inking on Nano Banana 3 at once, in 2K." : "Every panel is inking on Nano Banana 3 at once."}</p>
+        <p className="sub">{pressCapped ?? (strip4 ? "Every 4-panel comic is inking on Nano Banana 3 at once, in 2K." : "Every panel is inking on Nano Banana 3 at once.")}</p>
         <div className="plates">
           {view.players.map((p, i) => (
             <div key={p.id} className="plate" style={{ "--pc": p.color, "--i": i } as React.CSSProperties}>
@@ -246,7 +246,7 @@ export default function HostStage({ code }: { code: string }) {
             </div>
           ))}
         </div>
-        <div className="ticker"><b>PRESS {pressAt + 1} OF 4</b> · {press[pressAt]}<div className="segs">{press.map((s, i) => <i key={s} className={i <= pressAt ? "on" : ""} />)}</div></div>
+        {!pressCapped && <div className="ticker"><b>PRESS {pressAt + 1} OF 4</b> · {press[pressAt]}<div className="segs">{press.map((s, i) => <i key={s} className={i <= pressAt ? "on" : ""} />)}</div></div>}
       </div>
     );
   } else if (stage === "vote" || stage === "reveal") {

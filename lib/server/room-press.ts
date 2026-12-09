@@ -6,6 +6,7 @@ import { sql, tx } from "@/lib/server/db";
 import { renderDeadline, renderPanel, renderStrip, type ImageRef } from "@/lib/server/gemini";
 import { fourPanelPrompt, panelPrompt, panelStory } from "@/lib/server/prompts";
 import { cardText, fillOf, holdsLease, loadRoom, PRESS_ATTEMPTS, releaseLease, revealRound, roundCard, takeLease, type PlayerRow, type Snapshot, type StripMeta, type SubRow } from "@/lib/server/rooms";
+import { takeDailyMatch } from "@/lib/server/rate-limit";
 import { recordCards } from "@/lib/server/stats";
 import { getJson, getObject, putMedia, readMediaUrl, SKETCH_KEY } from "@/lib/server/storage";
 import { storeStrip } from "@/lib/server/strips";
@@ -188,11 +189,21 @@ async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
   }
 }
 
-/** Render and judge the current round. "busy" when another request holds the lease or the room is not rendering. */
-export async function renderRound(code: string, started = Date.now()): Promise<"done" | "busy" | "failed"> {
+/**
+ * Render and judge the current round. "busy" when another request holds the lease or the room is not rendering;
+ * "capped" when today's shared match budget (DAILY_MATCH_CAP) is spent, in which case no AI call is made.
+ */
+export async function renderRound(code: string, started = Date.now()): Promise<"done" | "busy" | "failed" | "capped"> {
   const leased = await takeLease(code, ["r1_render", "r2_render"]);
   if (!leased) return "busy";
   const token = leased.lock_token;
+  // The first lease of a render step spends one match from the site's daily budget; a retry after a stuck lease or a
+  // missing panel does not spend again. When the budget is spent, hand the lease and the attempt back untouched, so
+  // the room waits in its render step without counting toward giving up.
+  if (leased.press_attempts === 1 && !(await takeDailyMatch()).ok) {
+    await sql("update public.rooms set lock_until = null, lock_token = null, press_attempts = greatest(press_attempts - 1, 0) where code = $1 and lock_token = $2", [code, token]);
+    return "capped";
+  }
   const final = leased.press_attempts >= PRESS_ATTEMPTS; // the last try goes ahead with any 2+ panels
   const snap = (await loadRoom(code))!;
   const { room } = snap;

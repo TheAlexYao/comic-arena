@@ -3,12 +3,13 @@ import { cleanName } from "@/lib/rooms";
 import { forgePackCards } from "@/lib/server/comedy";
 import { hasDb } from "@/lib/server/db";
 import { createPack } from "@/lib/server/packs";
-import { clientIp, takeForge, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, refundForge, takeDailyForge, takeForge, tooMany } from "@/lib/server/rate-limit";
 import { keepalive } from "@/lib/server/room-api";
 
 // The Custom Deck Forge: { theme, creatorName } -> a validated 16-card pack saved to public.custom_packs with a
 // shareable slug. The theme is cleaned, length-capped and screened for instructions before any model sees it; the
-// model's cards are validated one by one (lib/packs.ts) before anything is saved. 6 forges per hour per IP.
+// model's cards are validated one by one (lib/packs.ts) before anything is saved. 6 forges per hour per IP, and
+// DAILY_FORGE_CAP forges per UTC day for the whole site.
 export const maxDuration = 30;
 
 export async function POST(req: Request) {
@@ -23,6 +24,12 @@ export async function POST(req: Request) {
   const ip = clientIp(req);
   const budget = await takeForge(ip);
   if (!budget.ok) return tooMany(budget, `The forge is cooling down. You can forge another pack in about ${Math.ceil(budget.retryAfterSec / 60)} min.`);
+  // The site-wide daily budget, taken after validation; if it is spent, the player keeps their hourly forge.
+  const daily = await takeDailyForge();
+  if (!daily.ok) {
+    void refundForge(ip);
+    return tooMany(daily, "The comic forge hit today's daily limit. Play a pack from the shelf, or come back tomorrow!");
+  }
 
   return keepalive(
     async () => {

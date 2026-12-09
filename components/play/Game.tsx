@@ -3,14 +3,18 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { dealHand, drawBlack, type BlackCard, type WhiteCard as Card } from "@/lib/deck";
+import { deckFor, type BlackCard, type WhiteCard as Card } from "@/lib/deck";
+import type { Pack } from "@/lib/packs";
+import type { StyleId } from "@/lib/styles";
 import { music, sfx } from "@/lib/client/audio";
 import { NEXT_FALLBACK, panelCaption } from "@/lib/narrator";
 import { BADGE } from "@/lib/client/shapes";
 import type { RoundResult } from "@/lib/types";
 import BlankText from "../BlankText";
 import NarratorBox from "../NarratorBox";
+import SiteNav from "../SiteNav";
 import SoundControls from "../SoundControls";
+import StylePicker from "../StylePicker";
 import SketchPad, { type SketchPadHandle } from "./SketchPad";
 import Slam from "./Slam";
 import Stage from "./Stage";
@@ -33,16 +37,20 @@ interface Payload {
   handIds: string[];
   bubble: string;
   sketch: string | null;
+  packSlug: string | null;
+  styleId: StyleId;
 }
 
-export default function Game() {
+export default function Game({ pack, initialStyle }: { pack: Pack | null; initialStyle: StyleId }) {
   const router = useRouter();
   const [matchId] = useState(newMatchId);
-  const [black] = useState<BlackCard>(() => drawBlack(1));
+  const [deck] = useState(() => deckFor(pack)); // a Custom Deck Forge pack layered over the core deck, or the core deck
+  const [styleId, setStyleId] = useState<StyleId>(initialStyle); // the Style Cartridge, fixed once Round 1 locks in
+  const [black] = useState<BlackCard>(() => deck.drawBlack());
   const [twist, setTwist] = useState<string | null>(null); // Round 2's prompt: Canon Panel 1's tailored continuation
   const [round, setRound] = useState<1 | 2>(1);
   const [phase, setPhase] = useState<Phase>("slam");
-  const [hand, setHand] = useState<Card[]>(() => dealHand());
+  const [hand, setHand] = useState<Card[]>(() => deck.dealHand());
   const [picked, setPicked] = useState<string | null>(null);
   const [bubble, setBubble] = useState("");
   const [left, setLeft] = useState(SPRINT);
@@ -92,7 +100,7 @@ export default function Game() {
   // ✨ IDEA: one deadpan speech bubble from the Comedy Brain. Optional; the player can keep it, edit it or tap again.
   // The next idea is fetched ahead of time (on entering Step 2 and after each tap), so a tap usually fills at once.
   const fetchIdea = (whiteCardId: string | null): Promise<{ bubble?: string; error?: string }> =>
-    fetch("/api/duel/idea", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ round, blackCardId: black.id, whiteCardId, matchId }) })
+    fetch("/api/duel/idea", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ round, blackCardId: black.id, whiteCardId, matchId, packSlug: pack?.slug ?? null }) })
       .then(async (res) => {
         const json = await res.json().catch(() => ({}));
         return res.ok && typeof json.bubble === "string" ? { bubble: json.bubble as string } : { error: typeof json.error === "string" ? json.error : undefined };
@@ -176,6 +184,8 @@ export default function Game() {
         handIds: hand.map((c) => c.id),
         bubble: bubble.trim(),
         sketch,
+        packSlug: pack?.slug ?? null,
+        styleId,
       };
       setSent(body);
       usedIds.current.push(...hand.map((c) => c.id));
@@ -184,7 +194,7 @@ export default function Game() {
         void send(body);
       }, 650);
     },
-    [locked, matchId, round, black.id, picked, hand, bubble, send],
+    [locked, matchId, round, black.id, picked, hand, bubble, send, pack, styleId],
   );
 
   // The 60-second sprint clock runs only on Step 2; at zero it locks in whatever is on the pad.
@@ -218,7 +228,7 @@ export default function Game() {
       // The server reads the same continuation from its stored Round 1 record; this copy is only for display.
       setTwist(current.nextPrompt ?? NEXT_FALLBACK);
       setRound(2);
-      setHand(dealHand(usedIds.current));
+      setHand(deck.dealHand(usedIds.current));
       setPicked(null);
       setBubble("");
       setDoodle(null);
@@ -277,7 +287,7 @@ export default function Game() {
             <i className="pie" style={{ "--p": ((left / SPRINT) * 100).toFixed(2) } as React.CSSProperties} />
           </span>
         )}
-        <Link className="navlink" href="/gallery" onClick={() => sfx("select")}>GALLERY</Link>
+        <SiteNav className="barnav" />
         <SoundControls />
         <SoundControls compact />
       </header>
@@ -298,15 +308,16 @@ export default function Game() {
               </figure>
             )}
             <div className={round === 1 ? "bcard" : "twistcard"}>
-              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
+              <span className="k">{round === 1 ? (pack ? `${pack.title.toUpperCase()} · ROUND 1` : "ISSUE #01 · ROUND 1 · BLACK CARD") : <>PANEL 2 · WHAT HAPPENS NEXT?<b className="x"> · 1.5X</b></>}</span>
               <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
             </div>
           </div>
           {critic}
           <div className="hand" role="group" aria-label="Your White Cards: tap one to slot it into the blank">
-            <div className="hand-label">
-              <b>STEP 1 · PICK YOUR PLAY</b>
-              <span>{pickedCard ? "Slotted in. Tap it again to put it back." : "Tap a card to fill the blank. The clock starts when you draw."}</span>
+            <div className={`hand-label${round === 1 ? " has-style" : ""}`}>
+              <b>STEP 1<span className="tail"> · PICK YOUR PLAY</span></b>
+              <span className="hint">{pickedCard ? "Slotted in. Tap it again to put it back." : "Tap a card to fill the blank. The clock starts when you draw."}</span>
+              {round === 1 && <StylePicker value={styleId} onChange={setStyleId} disabled={phase !== "pick"} />}
             </div>
             <div className="cards">
               {hand.map((c, i) => (

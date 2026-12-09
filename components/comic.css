@@ -53,3 +53,4 @@
   .comic .row .slabbtn { flex: 1 1 calc(50% - 10px); }
 }
 @media (prefers-reduced-motion: reduce) { .comic .pn.talk .pic::after { animation: none; } }
+.comic .arenapill { --chip: var(--taste-red); color: var(--taste-white); }

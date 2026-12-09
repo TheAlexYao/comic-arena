@@ -1,4 +1,3 @@
-import { findWhite } from "@/lib/deck";
 import { fail, roomRoute, tokenOf } from "@/lib/server/room-api";
 import { act, GRACE_SECONDS, loadRoom, whoIs } from "@/lib/server/rooms";
 import { putObject } from "@/lib/server/storage";
@@ -32,7 +31,8 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/ac
 
     const round = body?.round === 2 ? 2 : body?.round === 1 ? 1 : null;
     if (!round) return fail("Missing round.");
-    if (body?.whiteCardId != null && (typeof body.whiteCardId !== "string" || !findWhite(body.whiteCardId))) return fail("Unknown White Card.");
+    // The card must be one this player was dealt (checked below and again under the room lock), pack cards included.
+    if (body?.whiteCardId != null && (typeof body.whiteCardId !== "string" || body.whiteCardId.length > 40)) return fail("Unknown White Card.");
     if (body?.bubble != null && typeof body.bubble !== "string") return fail("Speech bubble must be text.");
     if (body?.sketch != null && typeof body.sketch !== "string") return fail("Sketch must be a data URL.");
     const bubble = String(body?.bubble ?? "").replace(/\s+/g, " ").trim().slice(0, 70);

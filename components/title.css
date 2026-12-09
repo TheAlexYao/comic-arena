@@ -39,6 +39,14 @@
 .title .slab:hover::before, .title .slab:focus-visible::before, .title .slabs:not(:hover):not(:focus-within) .primary::before { opacity: 1; animation: nudge 520ms ease-in-out infinite alternate; }
 @keyframes nudge { to { transform: translateX(6px); } }
 
+/* one quiet mono link row at the foot of the sash: AI ARENA · PACKS · GALLERY */
+.title .minilinks { position: absolute; left: 0; right: 0; bottom: calc(80px + clamp(14px, 3.2vh, 30px)); display: flex; justify-content: center; align-items: center; gap: 10px; font: 700 11px/1 var(--taste-mono); letter-spacing: .16em; }
+.title .minilinks a { color: rgba(255,253,245,.72); text-decoration: none; padding: 4px 2px; transition: color 120ms; }
+.title .minilinks a:hover, .title .minilinks a:focus-visible { color: var(--taste-sun); }
+.title .minilinks i { font-style: normal; color: var(--taste-pink); }
+.title .stage[data-run] .minilinks { animation: t-slab 220ms var(--taste-pop) 1260ms backwards; }
+@media (max-height: 560px) { .title .minilinks { bottom: calc(80px + 8px); font-size: 10px; } }
+
 /* the reel: six panels flash by before the sash lands */
 .title .reel { position: absolute; z-index: 6; inset: 0; background: var(--taste-ink); overflow: hidden; opacity: 0; pointer-events: none; }
 .title .fr { position: absolute; inset: -5%; opacity: 0; }

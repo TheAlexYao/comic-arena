@@ -1,4 +1,5 @@
-import { findBlack, findWhite } from "@/lib/deck";
+import { CORE_DECK } from "@/lib/deck";
+import { PACK_SLUG } from "@/lib/packs";
 import { NEXT_FALLBACK } from "@/lib/narrator";
 import { ROOM_CODE } from "@/lib/rooms";
 import { suggestBubble } from "@/lib/server/comedy";
@@ -6,6 +7,7 @@ import { hasDb } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
 import { clientIp, takeIdea, tooMany } from "@/lib/server/rate-limit";
 import { fillOf, loadRoom, roundCard } from "@/lib/server/rooms";
+import { deckOf, packCards } from "@/lib/server/packs";
 import { getJson } from "@/lib/server/storage";
 import type { RoundResult } from "@/lib/types";
 
@@ -17,30 +19,36 @@ const MATCH_ID = /^[a-z0-9-]{8,40}$/;
 const bad = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { round?: unknown; blackCardId?: unknown; whiteCardId?: unknown; matchId?: unknown; roomCode?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { round?: unknown; blackCardId?: unknown; whiteCardId?: unknown; matchId?: unknown; roomCode?: unknown; packSlug?: unknown } | null;
   if (!body) return bad("Send JSON.");
   const round = body.round === 2 ? 2 : body.round === 1 ? 1 : null;
   if (!round) return bad("Missing round.");
   if (body.whiteCardId != null && typeof body.whiteCardId !== "string") return bad("Unknown White Card.");
-  const white = body.whiteCardId ? findWhite(body.whiteCardId) : undefined;
-  if (body.whiteCardId && !white) return bad("Unknown White Card.");
+  if (body.packSlug != null && (typeof body.packSlug !== "string" || !PACK_SLUG.test(body.packSlug))) return bad("Unknown pack.");
 
   let card: string;
   let panelOne: string | null = null;
+  let deck = CORE_DECK;
   if (typeof body.roomCode === "string") {
     // 1V1 and Party Mode: both rounds' lines live on the room row.
     if (!ROOM_CODE.test(body.roomCode) || !hasDb()) return bad("Unknown room.");
     const snap = await loadRoom(body.roomCode);
     if (!snap) return bad("Unknown room.", 404);
-    card = roundCard(snap.room, round);
+    deck = snap.deck;
+    card = roundCard(snap, round);
     if (!card) return bad("This room has no card yet.", 409);
     if (round === 2) {
       const canon = snap.subs.find((s) => s.id === snap.room.r1_winner_submission_id);
       if (!canon) return bad("Round 1 is not finished yet.", 409);
-      panelOne = panelStory(roundCard(snap.room, 1), fillOf(canon));
+      panelOne = panelStory(roundCard(snap, 1), fillOf(snap, canon));
     }
   } else if (round === 1) {
-    const black = typeof body.blackCardId === "string" ? findBlack(body.blackCardId, 1) : undefined;
+    if (typeof body.packSlug === "string") {
+      const pack = await packCards(body.packSlug);
+      if (!pack) return bad("That pack was not found.", 404);
+      deck = deckOf(pack);
+    }
+    const black = typeof body.blackCardId === "string" ? deck.findBlack(body.blackCardId) : undefined;
     if (!black) return bad("Unknown Black Card.");
     card = black.text;
   } else {
@@ -50,9 +58,16 @@ export async function POST(req: Request) {
     const r1 = await getJson<RoundResult>(`rounds/${matchId}/r1.json`);
     if (!r1) return bad("Round 1 for this match was not found.", 409);
     const canon = r1[r1.winner];
+    if (r1.packSlug) {
+      const pack = await packCards(r1.packSlug);
+      if (pack) deck = deckOf(pack);
+    }
     card = r1.nextPrompt ?? NEXT_FALLBACK;
     panelOne = panelStory(r1.blackCard, canon.whiteCard);
   }
+
+  const white = typeof body.whiteCardId === "string" ? deck.findWhite(body.whiteCardId) : undefined;
+  if (body.whiteCardId && !white) return bad("Unknown White Card.");
 
   const budget = await takeIdea(clientIp(req));
   if (!budget.ok) return tooMany(budget, "The idea department is on a smoke break. Write your own for now.");

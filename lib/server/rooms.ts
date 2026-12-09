@@ -1,6 +1,8 @@
 import "server-only";
 import { createHash, randomBytes, randomInt } from "node:crypto";
-import { dealHand, drawBlack, findBlack, findWhite } from "@/lib/deck";
+import type { Deck } from "@/lib/deck";
+import type { Pack } from "@/lib/packs";
+import { cleanStyle, type StyleId } from "@/lib/styles";
 import { NEXT_FALLBACK, narratorFallback } from "@/lib/narrator";
 import {
   CODE_LETTERS,
@@ -16,6 +18,7 @@ import {
   type RoomView,
 } from "@/lib/rooms";
 import { sql, tx, type Db } from "@/lib/server/db";
+import { deckOf, packCards } from "@/lib/server/packs";
 import { recordCards } from "@/lib/server/stats";
 import type { Scores } from "@/lib/types";
 
@@ -68,6 +71,8 @@ export interface RoomRow {
   lock_until: Date | null;
   lock_token: string | null;
   press_attempts: number;
+  style_id: StyleId;
+  pack_id: string | null;
   created_at: Date;
 }
 
@@ -119,6 +124,8 @@ export interface Snapshot {
   players: PlayerRow[];
   subs: SubRow[];
   votes: VoteRow[];
+  pack: Pack | null; // the room's Custom Deck Forge pack, if it plays one
+  deck: Deck; // the pack layered over the core deck, or the core deck
 }
 
 // --- tokens -------------------------------------------------------------------------------------------------
@@ -141,12 +148,13 @@ const rows = async <T,>(db: Db | null, text: string, params: unknown[]): Promise
 export async function loadRoom(code: string, db: Db | null = null, lock = false): Promise<Snapshot | null> {
   const [room] = await rows<RoomRow>(db, `select * from public.rooms where code = $1${lock ? " for update" : ""}`, [code]);
   if (!room) return null;
-  const [players, subs, votes] = await Promise.all([
+  const [players, subs, votes, pack] = await Promise.all([
     rows<PlayerRow>(db, "select * from public.room_players where room_code = $1 order by joined_at, id", [code]),
     rows<SubRow>(db, "select * from public.room_submissions where room_code = $1 order by submitted_at, id", [code]),
     rows<VoteRow>(db, "select round, voter_player_id, submission_id from public.room_votes where room_code = $1", [code]),
+    room.pack_id ? packCards(room.pack_id, db) : Promise.resolve(null),
   ]);
-  return { room, players, subs, votes };
+  return { room, players, subs, votes, pack, deck: deckOf(pack) };
 }
 
 const humans = (s: Snapshot) => s.players.filter((p) => !p.is_bot);
@@ -183,7 +191,7 @@ async function insertPlayer(db: Db, code: string, name: string, color: string, t
 }
 
 /** A new room. In 1V1 the creator is the host and Player 1; a Party host is the TV screen and plays only if they also join. */
-export async function createRoom(opts: { mode: RoomMode; name: string; quick?: boolean }): Promise<{ code: string; token: string; playerId: string | null }> {
+export async function createRoom(opts: { mode: RoomMode; name: string; quick?: boolean; styleId?: StyleId; packId?: string | null }): Promise<{ code: string; token: string; playerId: string | null }> {
   const token = newToken();
   const h = hashToken(token);
   return tx(async (db) => {
@@ -191,10 +199,10 @@ export async function createRoom(opts: { mode: RoomMode; name: string; quick?: b
     for (let attempt = 0; attempt < 10; attempt++) {
       const code = randomCode();
       const { rows: made } = await db.query<{ code: string }>(
-        `insert into public.rooms (code, match_id, mode, quick, host_token_hash, host_plays, bot_at)
-         values ($1, $2, $3, $4, $5, $6, case when $4 then now() + make_interval(secs => $7) end)
+        `insert into public.rooms (code, match_id, mode, quick, host_token_hash, host_plays, bot_at, style_id, pack_id)
+         values ($1, $2, $3, $4, $5, $6, case when $4 then now() + make_interval(secs => $7) end, $8, $9)
          on conflict (code) do nothing returning code`,
-        [code, `room-${code.toLowerCase()}-${randomTag()}`, opts.mode, Boolean(opts.quick), h, opts.mode === "1v1", QUICK_BOT_SECONDS],
+        [code, `room-${code.toLowerCase()}-${randomTag()}`, opts.mode, Boolean(opts.quick), h, opts.mode === "1v1", QUICK_BOT_SECONDS, cleanStyle(opts.styleId), opts.packId ?? null],
       );
       if (!made.length) continue;
       const player = opts.mode === "1v1" ? await insertPlayer(db, code, opts.name, COLORS[0], h, true) : null;
@@ -204,15 +212,19 @@ export async function createRoom(opts: { mode: RoomMode; name: string; quick?: b
   });
 }
 
-/** Quick Match: join the oldest open 1V1 lobby from the last 90 seconds, or open one that drops in an AI Rival after 5 seconds. */
-export async function quickMatch(name: string): Promise<{ code: string; token: string; playerId: string; created: boolean }> {
+/**
+ * Quick Match: join the oldest open 1V1 lobby from the last 90 seconds that plays the same pack (or none), or open
+ * one that drops in an AI Rival after 5 seconds. A joined lobby keeps its creator's Style Cartridge.
+ */
+export async function quickMatch(name: string, opts: { styleId?: StyleId; packId?: string | null } = {}): Promise<{ code: string; token: string; playerId: string; created: boolean }> {
   const joined = await tx(async (db) => {
     const { rows: [open] } = await db.query<RoomRow>(
       `select r.* from public.rooms r
        where r.mode = '1v1' and r.quick and r.status = 'lobby' and r.created_at > now() - make_interval(secs => $1)
+         and r.pack_id is not distinct from $2::uuid
          and (select count(*) from public.room_players p where p.room_code = r.code) = 1
-       order by r.created_at limit 1 for update skip locked`,
-      [QUICK_LOBBY_SECONDS],
+       order by r.created_at limit 1 for update of r skip locked`,
+      [QUICK_LOBBY_SECONDS, opts.packId ?? null],
     );
     if (!open) return null;
     const snap = (await loadRoom(open.code, db))!;
@@ -222,7 +234,7 @@ export async function quickMatch(name: string): Promise<{ code: string; token: s
     return { code: open.code, token, playerId: p.id, created: false };
   });
   if (joined) return joined;
-  const made = await createRoom({ mode: "1v1", name, quick: true });
+  const made = await createRoom({ mode: "1v1", name, quick: true, ...opts });
   return { ...made, playerId: made.playerId!, created: true };
 }
 
@@ -249,18 +261,22 @@ async function addBotTo(db: Db, snap: Snapshot): Promise<PlayerRow> {
 
 // --- rounds -------------------------------------------------------------------------------------------------
 
-/** Deal every player a fresh 3-card hand (no repeats inside the room) and open the draw step with a shared clock. */
+/**
+ * Deal every player a fresh 3-card hand (no repeats inside the room, pack cards first) and open the draw step with
+ * a shared clock. Round 1 runs once per room (under the room lock), so it is where a pack's play count goes up.
+ */
 async function startRound(db: Db, snap: Snapshot, round: 1 | 2): Promise<void> {
   const used = new Set(snap.players.flatMap((p) => p.hand_ids));
+  if (round === 1 && snap.room.pack_id) await db.query("update public.custom_packs set play_count = play_count + 1 where id = $1", [snap.room.pack_id]);
   for (const p of snap.players) {
-    const hand = dealHand(used).map((c) => c.id);
+    const hand = snap.deck.dealHand(used).map((c) => c.id);
     hand.forEach((id) => used.add(id));
     await db.query("update public.room_players set hand_ids = $2::jsonb, ready_for = null where id = $1", [p.id, JSON.stringify(hand)]);
   }
   await db.query(
     `update public.rooms set status = $2, black_card_id = coalesce(black_card_id, $3), round_deadline_at = now() + make_interval(secs => $4),
        vote_deadline_at = null, bot_at = null, lock_until = null, lock_token = null, press_attempts = 0, updated_at = now() where code = $1`,
-    [snap.room.code, `r${round}_draw`, round === 1 ? drawBlack(1).id : null, SLAM_SECONDS + DRAW_SECONDS],
+    [snap.room.code, `r${round}_draw`, round === 1 ? snap.deck.drawBlack().id : null, SLAM_SECONDS + DRAW_SECONDS],
   );
 }
 
@@ -481,18 +497,18 @@ export async function touch(playerId: string): Promise<void> {
 
 // --- what each screen sees ----------------------------------------------------------------------------------
 
-export const cardText = (id: string | null) => (id ? (findWhite(id)?.text ?? null) : null);
+export const cardText = (snap: Snapshot, id: string | null) => (id ? (snap.deck.findWhite(id)?.text ?? null) : null);
 
 /** The card a round's panels fill: Round 1's Black Card or Round 2's narrator continuation. */
-export function roundCard(room: RoomRow, round: 1 | 2): string {
-  return round === 1 ? (findBlack(room.black_card_id ?? "", 1)?.text ?? "") : (room.r1_next_prompt ?? NEXT_FALLBACK);
+export function roundCard(snap: Snapshot, round: 1 | 2): string {
+  return round === 1 ? (snap.deck.findBlack(snap.room.black_card_id ?? "")?.text ?? "") : (snap.room.r1_next_prompt ?? NEXT_FALLBACK);
 }
 
 /** A fixed shuffle per room, so lettered panels never line up with join order. */
 const shuffleKey = (room: RoomRow, s: SubRow) => createHash("sha256").update(`${room.match_id}:${s.id}`).digest("hex");
 
 /** Panel fill as words: the White Card, a bot's freestyle idea, or null for the player's own drawing. */
-export const fillOf = (s: SubRow) => cardText(s.white_card_id) ?? s.freestyle_idea ?? null;
+export const fillOf = (snap: Snapshot, s: SubRow) => cardText(snap, s.white_card_id) ?? s.freestyle_idea ?? null;
 
 function panelView(snap: Snapshot, s: SubRow, letter: string, me: PlayerRow | null, revealed: boolean): RoomPanelView {
   const p = snap.players.find((x) => x.id === s.player_id);
@@ -500,9 +516,9 @@ function panelView(snap: Snapshot, s: SubRow, letter: string, me: PlayerRow | nu
     id: s.id,
     letter,
     imageUrl: s.panel_url ?? "",
-    narrator: s.narrator ?? narratorFallback(roundCard(snap.room, s.round), fillOf(s)),
+    narrator: s.narrator ?? narratorFallback(roundCard(snap, s.round), fillOf(snap, s)),
     bubble: s.bubble,
-    whiteCard: fillOf(s),
+    whiteCard: fillOf(snap, s),
     mine: Boolean(me && s.player_id === me.id),
   };
   if (!revealed) return base;
@@ -530,12 +546,12 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
   const me = who.player;
   const round = roundOf(room.status);
   const stage = stageOf(room.status);
-  const black = room.black_card_id ? findBlack(room.black_card_id, 1) : undefined;
+  const black = room.black_card_id ? snap.deck.findBlack(room.black_card_id) : undefined;
   const now = Date.now();
   const roundOver = (r: 1 | 2) => (r === 1 ? round === 2 || (round === 1 && stage === "reveal") : stage === "reveal" || stage === "publishing" || stage === "done");
   const history = ([1, 2] as const)
     .filter((r) => roundOver(r) && !(r === round && stage === "reveal"))
-    .map((r) => ({ round: r, card: roundCard(room, r), roast: r === 1 ? room.r1_roast : room.r2_roast, panels: lettered(snap, r, me, true) }));
+    .map((r) => ({ round: r, card: roundCard(snap, r), roast: r === 1 ? room.r1_roast : room.r2_roast, panels: lettered(snap, r, me, true) }));
   const canonSub = round === 2 && room.r1_winner_submission_id ? snap.subs.find((x) => x.id === room.r1_winner_submission_id) : undefined;
   const voted = new Set(snap.votes.filter((v) => v.round === round).map((v) => v.voter_player_id));
   const locked = new Set(round ? roundSubs(snap, round).map((x) => x.player_id) : []);
@@ -567,6 +583,9 @@ export function buildView(snap: Snapshot, who: { player: PlayerRow | null; isHos
     twist: round === 2 ? (room.r1_next_prompt ?? NEXT_FALLBACK) : null,
     canon: canonSub ? panelView(snap, canonSub, "1", me, true) : null,
     handIds: me && stage === "draw" ? me.hand_ids : [],
+    hand: me && stage === "draw" ? me.hand_ids.map((id) => snap.deck.findWhite(id)).filter((c) => c !== undefined) : [],
+    styleId: cleanStyle(room.style_id),
+    pack: snap.pack ? { slug: snap.pack.slug, title: snap.pack.title } : null,
     submitted: Boolean(me && locked.has(me.id)),
     roundDeadline: room.round_deadline_at?.getTime() ?? null,
     voteDeadline: room.vote_deadline_at?.getTime() ?? null,

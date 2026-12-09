@@ -216,3 +216,10 @@
 @media (prefers-reduced-motion: reduce) {
   .tvpress .plate .tone::after, .tvpanel .burst i, .tvcritic img, .crowd .gold.start.ready, .tvclock.panic { animation: none !important; }
 }
+
+/* Slice 2.5: link row, Style Cartridge and pack on /1v1 and /party. */
+.mlbar .mlnav { margin-left: auto; }
+.mlcard .mlstyle .k { color: var(--taste-ink); }
+.packbadge { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 8px 12px; background: var(--taste-ink); color: var(--taste-white); border-radius: 10px; font: 700 15px/1.2 var(--taste-sans); }
+.packbadge b { font: 700 10px/1 var(--taste-mono); letter-spacing: .14em; color: var(--taste-sun); }
+.packbadge a { margin-left: auto; color: var(--taste-cyan); font: 700 11px/1 var(--taste-mono); letter-spacing: .06em; }

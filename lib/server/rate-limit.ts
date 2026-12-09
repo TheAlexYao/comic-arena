@@ -76,6 +76,9 @@ const rounds = limiter("round", Number(process.env.RATE_LIMIT_ROUNDS_PER_HOUR) |
 const ideas = limiter("idea", Number(process.env.RATE_LIMIT_IDEAS_PER_HOUR) || 30);
 const rooms = limiter("room", Number(process.env.RATE_LIMIT_ROOMS_PER_HOUR) || 8);
 const joins = limiter("join", Number(process.env.RATE_LIMIT_JOINS_PER_HOUR) || 40);
+const forges = limiter("forge", Number(process.env.RATE_LIMIT_FORGES_PER_HOUR) || 6);
+const upvotes = limiter("upvote", Number(process.env.RATE_LIMIT_UPVOTES_PER_HOUR) || 40);
+const arenaVotes = limiter("arenavote", Number(process.env.RATE_LIMIT_ARENA_VOTES_PER_HOUR) || 120);
 
 export const takeRound = rounds.take;
 export const refundRound = rounds.refund;
@@ -83,6 +86,10 @@ export const takeIdea = ideas.take;
 export const takeRoom = rooms.take;
 export const refundRoom = rooms.refund;
 export const takeJoin = joins.take;
+export const takeForge = forges.take;
+export const refundForge = forges.refund;
+export const takeUpvote = upvotes.take;
+export const takeArenaVote = arenaVotes.take;
 
 /** The standard 429 answer. */
 export const tooMany = (b: Budget, message: string) => Response.json({ error: message }, { status: 429, headers: { "retry-after": String(b.retryAfterSec) } });

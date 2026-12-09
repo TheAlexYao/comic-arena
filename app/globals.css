@@ -81,3 +81,30 @@ button:focus-visible, input:focus-visible, a:focus-visible { outline: 3px solid 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
 }
+
+/* The compact mono link row in page headers: AI ARENA · PACKS · GALLERY. */
+.sitenav { display: inline-flex; align-items: center; gap: 4px; flex-wrap: nowrap; }
+.sitenav a { padding: 6px 9px 5px; border: 2px solid rgba(255,253,245,.7); border-radius: 14px; color: var(--taste-white); background: rgba(26,14,44,.55); font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; text-decoration: none; white-space: nowrap; transition: background 120ms, color 120ms; }
+.sitenav a:hover, .sitenav a[aria-current="page"] { background: var(--taste-white); color: var(--taste-ink); border-color: var(--taste-ink); }
+
+/* Style Cartridge chips and pills. */
+.stylepick { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; }
+.stylepick .k { font: 700 10px/1 var(--taste-mono); letter-spacing: .14em; color: var(--taste-sun); margin-right: 2px; }
+.stylepick .chip { display: inline-flex; align-items: center; height: 26px; padding: 0 9px; border: 2px solid var(--taste-ink); border-radius: 13px; background: var(--taste-white); color: var(--taste-ink); box-shadow: 0 3px 0 var(--taste-ink); font: 400 12px/1 var(--taste-display); letter-spacing: .05em; white-space: nowrap; transition: transform 140ms var(--taste-pop); }
+.stylepick .chip .short { display: none; }
+.stylepick .chip[aria-checked="true"] { background: var(--chip); box-shadow: 0 3px 0 var(--taste-ink), inset 0 0 0 2px var(--taste-ink); transform: translateY(-1px) rotate(-2deg); }
+.stylepick .chip.s-manga[aria-checked="true"] { background: repeating-linear-gradient(135deg, #fff 0 3px, #e6e1d6 3px 6px); }
+.stylepick .chip:disabled { opacity: .55; cursor: default; }
+.stylepick .chip:hover:not(:disabled) { transform: translateY(-2px); }
+.stylepill { display: inline-block; padding: 4px 8px 3px; border: 2px solid var(--taste-ink); border-radius: 8px; background: var(--chip); color: var(--taste-ink); font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; white-space: nowrap; box-shadow: 0 2px 0 var(--taste-ink); }
+@media (max-width: 768px) {
+  .stylepick .chip { height: 24px; padding: 0 7px; font-size: 11px; }
+  .stylepick .chip .full { display: none; }
+  .stylepick .chip .short { display: inline; }
+}
+.sitenav .short { display: none; }
+@media (max-width: 768px) {
+  .sitenav a { padding: 5px 6px 4px; font-size: 9px; letter-spacing: .06em; }
+  .sitenav .full { display: none; }
+  .sitenav .short { display: inline; }
+}

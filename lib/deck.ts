@@ -90,10 +90,46 @@ export function drawBlack(round: 1 | 2): BlackCard {
 
 /** Deal 3 White Cards from 3 different categories, skipping any card id in `exclude`. */
 export function dealHand(exclude: Iterable<string> = []): WhiteCard[] {
-  const skip = new Set(exclude);
-  const cats = [...CATEGORIES].sort(() => Math.random() - 0.5).slice(0, 3);
-  return cats.map((cat) => {
-    const pool = WHITES.filter((w) => w.category === cat && !skip.has(w.id));
-    return pick(pool.length ? pool : WHITES.filter((w) => w.category === cat));
-  });
+  return CORE_DECK.dealHand(exclude);
 }
+
+/** The cards one match plays with: a Custom Deck Forge pack layered over the core deck, or the core deck alone. */
+export interface Deck {
+  packSlug: string | null;
+  findBlack(id: string): BlackCard | undefined; // Round 1 Black Cards only
+  findWhite(id: string): WhiteCard | undefined;
+  drawBlack(): BlackCard;
+  dealHand(exclude?: Iterable<string>): WhiteCard[];
+}
+
+/**
+ * A pack's Round 1 Black Cards replace the core ones; its White Cards are dealt first, and once a category runs
+ * dry (Party Mode deals up to 36 cards) the hand fills from the core deck. Core cards stay valid in a pack match.
+ */
+export function deckFor(pack: { slug: string; blackCards: BlackCard[]; whiteCards: WhiteCard[] } | null): Deck {
+  const blacks = pack?.blackCards.length ? pack.blackCards : ROUND1;
+  const packWhites = pack?.whiteCards ?? [];
+  const packById = new Map<string, BlackCard | WhiteCard>([...(pack?.blackCards ?? []), ...packWhites].map((c) => [c.id, c]));
+  return {
+    packSlug: pack?.slug ?? null,
+    findBlack: (id) => blacks.find((c) => c.id === id),
+    findWhite: (id) => {
+      const c = packById.get(id);
+      return c && "category" in c ? c : findWhite(id);
+    },
+    drawBlack: () => pick(blacks),
+    dealHand: (exclude = []) => {
+      const skip = new Set(exclude);
+      const cats = [...CATEGORIES].sort(() => Math.random() - 0.5).slice(0, 3);
+      return cats.map((cat) => {
+        const fresh = (list: WhiteCard[]) => list.filter((w) => w.category === cat && !skip.has(w.id));
+        const pool = fresh(packWhites);
+        if (pool.length) return pick(pool);
+        const core = fresh(WHITES);
+        return pick(core.length ? core : WHITES.filter((w) => w.category === cat));
+      });
+    },
+  };
+}
+
+export const CORE_DECK = deckFor(null);

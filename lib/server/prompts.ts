@@ -1,9 +1,12 @@
 import "server-only";
 import { fillBlank } from "@/lib/deck";
+import { cleanStyle, STYLES, type StyleId } from "@/lib/styles";
 
-// Prompts for Nano Banana 3. One shared art direction keeps every panel in the same comic world.
-const STYLE =
-  "Art direction: one single comic book panel, 4:3, bold modern American comic style, thick confident ink outlines, flat saturated colors with halftone shading, expressive cartoon characters, clear staging that reads at a glance. PG-13 and absurd. Every character is an original design, never a recognizable copyrighted character (no famous superheroes, mascots or cartoon stars). No real people, no real brands or logos, no panel borders around the image, no captions, no signatures, no extra text anywhere except the one speech bubble.";
+// Prompts for Nano Banana 3. One art direction per match (the Style Cartridge) keeps every panel in the same comic
+// world; the content rules after it are the same for every cartridge.
+const artDirection = (styleId: StyleId) => `Art direction: one single comic book panel, 4:3, ${STYLES[styleId].art}.`;
+const RULES =
+  "PG-13 and absurd. Every character is an original design, never a recognizable copyrighted character (no famous superheroes, mascots or cartoon stars). No real people, no real brands or logos, no panel borders around the image, no captions, no signatures, no extra text anywhere except the one speech bubble.";
 
 const bubbleRule = (bubble: string) =>
   bubble
@@ -48,8 +51,10 @@ export function panelPrompt(opts: {
   hasSketch: boolean;
   gag?: string;
   boost?: string; // the Comedy Brain's "Yes, And..." staging for the player's own panel
+  styleId?: string; // the match's Style Cartridge; anything outside the four is MODERN COMIC
 }): string {
   const { round, card, panelOne, fill, bubble, hasSketch, gag, boost } = opts;
+  const style = cleanStyle(opts.styleId);
   const joke = jokeLine(card, fill, hasSketch);
   const lines: string[] = [];
   if (round === 2) {
@@ -58,7 +63,7 @@ export function panelPrompt(opts: {
       `STAGING FIRST: this is PANEL 2 of a two-panel comic strip, a brand-new moment a few seconds after Panel 1. Dramatically progress the action: something has clearly happened since Panel 1. Give every character a new pose and a new facial expression, and move the camera${hasSketch ? " to match the player's sketch" : `: ${pickCamera()}`}. Never freeze, trace or copy-paste Panel 1's pose, layout or camera position.`,
       `The first attached image is CANON PANEL 1, which showed: "${panelOne}"`,
       `Panel 2 is the next beat of that same story and must land this, clearly and visibly: "${joke}"`,
-      "Continuity: use Canon Panel 1 only as a character and style reference sheet. Keep the same main characters, their outfits, the setting and the art style so the strip reads as one story. Do not edit or repaint Panel 1: draw a brand-new image.",
+      `Continuity: use Canon Panel 1 only as a character and style reference sheet. Keep the same main characters, their outfits, the setting and the ${STYLES[style].label.toLowerCase()} art style so the strip reads as one story. Do not edit or repaint Panel 1: draw a brand-new image.`,
     );
   } else {
     lines.push(`The joke this panel must land, as one clear moment: "${joke}"`);
@@ -77,6 +82,6 @@ export function panelPrompt(opts: {
       `The ${round === 2 ? "second" : "attached"} image is the player's rough sketch. Treat its layout, poses and visual gag as the primary staging blueprint for this panel: keep where things are, how characters stand and what the gag is, then redraw everything as finished comic art. Never copy the scribbly line quality or the paper.${round === 2 ? " For staging, the sketch outranks Canon Panel 1; Canon Panel 1 only sets the characters, outfits, setting and style." : ""}`,
     );
   }
-  lines.push(bubbleRule(bubble), STYLE);
+  lines.push(bubbleRule(bubble), artDirection(style), RULES);
   return lines.join("\n");
 }

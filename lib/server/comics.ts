@@ -1,5 +1,6 @@
 import "server-only";
 import { panelCaption } from "@/lib/narrator";
+import { cleanStyle, type StyleId } from "@/lib/styles";
 import { stripClosing } from "@/lib/server/comedy";
 import { hasDb, sql } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
@@ -41,8 +42,8 @@ export async function saveComic(input: ComicRecord, strict = false): Promise<Com
   if (!hasDb()) return comic;
   try {
     await sql(
-      `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing`,
+      `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast, style_id, pack_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, (select id from public.custom_packs where slug = $11)) on conflict (id) do nothing`,
       [
         comic.id,
         comic.mode ?? "quick",
@@ -53,6 +54,8 @@ export async function saveComic(input: ComicRecord, strict = false): Promise<Com
         comic.canon[1].narrator,
         comic.winnerLabel ?? (comic.champion === "you" ? "PLAYER WINS" : comic.champion === "rival" ? "AI RIVAL WINS" : "DEAD HEAT"),
         comic.lastWord ?? comic.roasts[comic.roasts.length - 1] ?? "",
+        cleanStyle(comic.styleId),
+        comic.packSlug ?? null,
       ],
     );
   } catch (e) {
@@ -83,6 +86,8 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
     finalScore: { you, rival },
     champion: you > rival ? "you" : rival > you ? "rival" : "tie",
     mode: "quick",
+    styleId: cleanStyle(r1.styleId),
+    packSlug: r1.packSlug ?? null,
   };
   console.info(`[comic] ${matchId} lastWord=${sign.degraded ? "fallback" : "critic"} model=${sign.model ?? "canned"}`);
   await saveComic(comic);
@@ -112,6 +117,7 @@ export async function recentComics(limit = 24): Promise<GalleryComic[]> {
     narrator2: string;
     winner_label: string;
     roast: string;
+    style_id: StyleId;
     created_at: Date;
   }>("select * from public.published_comics order by created_at desc limit $1", [limit]);
   return rows.map((r) => ({
@@ -125,5 +131,6 @@ export async function recentComics(limit = 24): Promise<GalleryComic[]> {
     winnerLabel: r.winner_label,
     roast: r.roast,
     createdAt: r.created_at.toISOString(),
+    styleId: cleanStyle(r.style_id),
   }));
 }

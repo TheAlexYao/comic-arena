@@ -1,9 +1,12 @@
-import { dealHand, findBlack, findWhite } from "@/lib/deck";
+import { CORE_DECK, type Deck } from "@/lib/deck";
+import { isPackCard, PACK_SLUG } from "@/lib/packs";
+import { cleanStyle, type StyleId } from "@/lib/styles";
 import { judge, punchUpPlayerVisual, rivalMove } from "@/lib/server/comedy";
 import { renderPanel, type ImageRef } from "@/lib/server/gemini";
 import { NEXT_FALLBACK, narratorFallback } from "@/lib/narrator";
 import { panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
+import { countPlayOnce, deckOf, packCards } from "@/lib/server/packs";
 import { recordRoundOnce } from "@/lib/server/stats";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult } from "@/lib/types";
@@ -25,6 +28,8 @@ interface Body {
   handIds?: string[];
   bubble?: string;
   sketch?: string | null;
+  packSlug?: string | null; // Round 1: the Custom Deck Forge pack to play (Round 2 reads it from Round 1)
+  styleId?: string; // Round 1: the Style Cartridge (Round 2 reads it from Round 1)
 }
 
 const bad = (message: string, status = 400) => Response.json({ error: message }, { status });
@@ -43,21 +48,32 @@ export async function POST(req: Request) {
   if (!MATCH_ID.test(matchId) || !round) return bad("Missing match id or round.");
   const bubble = String(body.bubble ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
   if (body.whiteCardId != null && typeof body.whiteCardId !== "string") return bad("Unknown White Card.");
-  const white = body.whiteCardId ? findWhite(body.whiteCardId) : undefined;
-  if (body.whiteCardId && !white) return bad("Unknown White Card.");
-  // The player's hand only steers which cards the Rival may draw; it must be a short list of real card ids.
-  const handIds = body.handIds ?? [];
-  if (!Array.isArray(handIds) || handIds.length > 6 || !handIds.every((id) => typeof id === "string" && findWhite(id))) {
-    return bad("Unknown hand.");
-  }
   if (body.bubble != null && typeof body.bubble !== "string") return bad("Speech bubble must be text.");
   if (body.sketch != null && typeof body.sketch !== "string") return bad("Sketch must be a data URL.");
+  if (body.packSlug != null && (typeof body.packSlug !== "string" || !PACK_SLUG.test(body.packSlug))) return bad("Unknown pack.");
 
   // A finished round is never regenerated or overwritten: asking again returns the stored result,
   // and a published comic is closed for good.
   if (await getJson(`comics/${matchId}.json`)) return bad("This comic is already published. Start a new match.", 409);
   const existing = await getJson<RoundResult>(`rounds/${matchId}/r${round}.json`);
   if (existing) return Response.json(existing);
+
+  // The pack and the Style Cartridge are chosen once, in Round 1; Round 2 reads both from the stored Round 1
+  // record, so a client cannot switch decks or styles halfway through a strip.
+  const r1 = round === 2 ? await getJson<RoundResult>(`rounds/${matchId}/r1.json`) : null;
+  if (round === 2 && !r1) return bad("Round 1 for this match was not found. Start a new match.", 409);
+  const packSlug = round === 1 ? (body.packSlug ?? null) : (r1!.packSlug ?? null);
+  const styleId: StyleId = cleanStyle(round === 1 ? body.styleId : r1!.styleId);
+  const pack = packSlug ? await packCards(packSlug) : null;
+  if (packSlug && !pack) return bad("That pack was not found.", 404);
+  const deck: Deck = pack ? deckOf(pack) : CORE_DECK;
+  const white = body.whiteCardId ? deck.findWhite(body.whiteCardId) : undefined;
+  if (body.whiteCardId && !white) return bad("Unknown White Card.");
+  // The player's hand only steers which cards the Rival may draw; it must be a short list of real card ids.
+  const handIds = body.handIds ?? [];
+  if (!Array.isArray(handIds) || handIds.length > 6 || !handIds.every((id) => typeof id === "string" && deck.findWhite(id))) {
+    return bad("Unknown hand.");
+  }
 
   let sketch: ImageRef | null = null;
   if (body.sketch) {
@@ -75,13 +91,11 @@ export async function POST(req: Request) {
   let panelOne: string | null = null;
   let canonUrl: string | null = null;
   let canon: ImageRef | null = null;
-  if (round === 1) {
-    const card = body.blackCardId ? findBlack(body.blackCardId, 1) : undefined;
+  if (round === 1 || !r1) {
+    const card = body.blackCardId ? deck.findBlack(body.blackCardId) : undefined;
     if (!card) return bad("Unknown Black Card.");
     blackCard = card.text;
   } else {
-    const r1 = await getJson<RoundResult>(`rounds/${matchId}/r1.json`);
-    if (!r1) return bad("Round 1 for this match was not found. Start a new match.", 409);
     const canonPanel = r1[r1.winner];
     blackCard = r1.blackCard;
     twist = r1.nextPrompt ?? NEXT_FALLBACK; // Round 1 records stored before continuations get the fallback line
@@ -115,16 +129,16 @@ export async function POST(req: Request) {
     const boostPromise = punchUpPlayerVisual({ card, panelOne, fill, bubble, sketch }).then((b) => (mark("playerBoost"), b));
     const playerRender = boostPromise.then((b) =>
       renderPanel(
-        panelPrompt({ round, card, panelOne: story, fill, bubble, hasSketch: Boolean(sketch), boost: b.visualBoost ?? undefined }),
+        panelPrompt({ round, card, panelOne: story, fill, bubble, hasSketch: Boolean(sketch), boost: b.visualBoost ?? undefined, styleId }),
         sketch ? [...canonRefs, sketch] : canonRefs,
       ).then((p) => (mark("playerPanel"), p)),
     );
 
     // Rival picks from its own hand (never the player's cards), or now and then goes freestyle, then renders.
-    const rivalHand = dealHand([...handIds, ...(white ? [white.id] : [])]);
+    const rivalHand = deck.dealHand([...handIds, ...(white ? [white.id] : [])]);
     const rivalPromise = rivalMove({ card, panelOne, hand: rivalHand }).then((m) => (mark("rivalMove"), m));
     const rivalRender = rivalPromise.then((m) =>
-      renderPanel(panelPrompt({ round, card, panelOne: story, fill: m.fill, bubble: m.bubble, hasSketch: false, gag: m.gag }), canonRefs).then(
+      renderPanel(panelPrompt({ round, card, panelOne: story, fill: m.fill, bubble: m.bubble, hasSketch: false, gag: m.gag, styleId }), canonRefs).then(
         (p) => (mark("rivalPanel"), p),
       ),
     );
@@ -192,9 +206,14 @@ export async function POST(req: Request) {
       models,
       degraded,
       blindOrder: verdict.blindOrder,
+      styleId,
+      packSlug,
     };
     await putJson(`rounds/${matchId}/r${round}.json`, result);
-    await recordRoundOnce(`quick:${matchId}:r${round}`, [white?.id, rival.card?.id], [winner === "a" ? white?.id : rival.card?.id]);
+    // Pack cards stay out of the core deck's win-rates; a pack match counts once toward its play count.
+    const core = (id: string | null | undefined) => (isPackCard(id) ? null : id);
+    await recordRoundOnce(`quick:${matchId}:r${round}`, [core(white?.id), core(rival.card?.id)], [core(winner === "a" ? white?.id : rival.card?.id)]);
+    if (pack && round === 1) await countPlayOnce(pack.id, `pack:quick:${matchId}`);
     console.info(`[round] ${matchId} r${round} timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} rivalFreestyle=${!rival.card} blind=${verdict.blindOrder} degraded=${degraded.join(",") || "none"}`);
     return result;
   };

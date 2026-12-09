@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { music, sfx } from "@/lib/client/audio";
@@ -114,6 +115,13 @@ export default function TitleScreen() {
                 </button>
               </nav>
             </div>
+            <nav className="minilinks" aria-label="More of Comic Arena">
+              <Link href="/watch" onClick={(e) => { e.preventDefault(); void go("/watch"); }}>AI ARENA</Link>
+              <i aria-hidden="true">·</i>
+              <Link href="/packs" onClick={(e) => { e.preventDefault(); void go("/packs"); }}>PACKS</Link>
+              <i aria-hidden="true">·</i>
+              <Link href="/gallery" onClick={(e) => { e.preventDefault(); void go("/gallery"); }}>GALLERY</Link>
+            </nav>
           </div>
         </div>
         <div className="reel" aria-hidden="true">

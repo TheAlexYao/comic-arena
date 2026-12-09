@@ -23,3 +23,6 @@
   .gallery .gnav { margin-left: 0; }
   .gallery .page { grid-template-columns: 1fr 1fr; }
 }
+.gallery .m-arena { background: var(--taste-red); color: var(--taste-white); }
+.gallery .gtop .stylepill { flex: none; }
+.gallery .gnav .sitenav { margin-left: 4px; }

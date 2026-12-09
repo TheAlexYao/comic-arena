@@ -5,8 +5,12 @@ import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { music, sfx } from "@/lib/client/audio";
 import { post, rememberName, savedName, saveToken } from "@/lib/client/rooms";
+import { PACK_SLUG } from "@/lib/packs";
 import { cleanCode, cleanName, NAME_MAX, ROOM_CODE } from "@/lib/rooms";
+import { cleanStyle, type StyleId } from "@/lib/styles";
+import SiteNav from "../SiteNav";
 import SoundControls from "../SoundControls";
+import StylePicker from "../StylePicker";
 import "./rooms.css";
 
 // The /1v1 and /party entry screens: no login wall, just a pre-filled comic alias and three big buttons.
@@ -24,10 +28,29 @@ export default function ModeLobby({ kind }: { kind: Kind }) {
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // ?style= and ?pack= (from a pack page's HOST PARTY / 1V1 DUEL) preset the new room's Style Cartridge and deck.
+  const [params] = useState(() => new URLSearchParams(window.location.search));
+  const [styleId, setStyleId] = useState<StyleId>(() => cleanStyle(params.get("style")));
+  const packParam = params.get("pack");
+  const [pack, setPack] = useState<{ slug: string; title: string } | null>(null);
 
   useEffect(() => {
     music.use("sketch");
   }, []);
+
+  useEffect(() => {
+    if (!packParam || !PACK_SLUG.test(packParam)) return;
+    let stop = false;
+    fetch(`/api/packs/${packParam}`)
+      .then(async (res) => (res.ok ? ((await res.json()) as { pack: { slug: string; title: string } }).pack : null))
+      .catch(() => null)
+      .then((p) => !stop && setPack(p ? { slug: p.slug, title: p.title } : null));
+    return () => {
+      stop = true;
+    };
+  }, [packParam]);
+
+  const extras = { styleId, ...(pack ? { pack: pack.slug } : {}) };
 
   const nick = cleanName(name);
 
@@ -48,14 +71,14 @@ export default function ModeLobby({ kind }: { kind: Kind }) {
 
   const open = (kindOf: "1v1" | "quick") =>
     run(kindOf, async () => {
-      const out = await post<{ code: string; token: string }>("/api/rooms", { kind: kindOf, name: nick });
+      const out = await post<{ code: string; token: string }>("/api/rooms", { kind: kindOf, name: nick, ...extras });
       saveToken(out.code, "player", out.token);
       router.push(`/room/${out.code}`);
     });
 
   const host = () =>
     run("host", async () => {
-      const out = await post<{ code: string; token: string }>("/api/rooms", { kind: "party" });
+      const out = await post<{ code: string; token: string }>("/api/rooms", { kind: "party", ...extras });
       saveToken(out.code, "host", out.token);
       router.push(`/room/${out.code}/host`);
     });
@@ -76,11 +99,18 @@ export default function ModeLobby({ kind }: { kind: Kind }) {
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src="/assets/brand/logo-comic-arena.png" alt="Comic Arena" />
         </Link>
-        <Link className="navlink" href="/gallery" onClick={() => sfx("select")}>GALLERY</Link>
+        <SiteNav className="mlnav" />
       </header>
       <section className="mlcard">
         <h1 className="inked">{c.title}</h1>
         <p className="lede">{c.lede}</p>
+        {pack && (
+          <p className="packbadge">
+            <b>EXPANSION PACK</b> {pack.title}
+            <Link href={`/${kind === "1v1" ? "1v1" : "party"}${styleId !== "modern" ? `?style=${styleId}` : ""}`} onClick={() => setPack(null)}>use core deck</Link>
+          </p>
+        )}
+        <StylePicker value={styleId} onChange={setStyleId} className="mlstyle" />
         <label className="nick">
           <span>YOUR COMIC NAME</span>
           <input value={name} maxLength={NAME_MAX} onChange={(e) => setName(e.target.value.toUpperCase())} onFocus={(e) => e.target.select()} aria-label="Nickname" />

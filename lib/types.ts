@@ -1,4 +1,5 @@
 // Shapes shared by the match API, the play screen and the shareable comic page.
+import type { StyleId } from "@/lib/styles";
 
 export interface Scores {
   concept: number; // Visual gag: the drawn joke, staging and comic timing, out of 40
@@ -36,6 +37,8 @@ export interface RoundResult {
   models?: Record<string, string>; // which model wrote or drew each part (playerBoost, rivalMove, critic, playerPanel, rivalPanel)
   degraded: string[]; // services that fell back to a canned line (for example "critic")
   blindOrder?: "ab" | "ba"; // the order the Critic saw the panels in, as anonymous ENTRY 1 and ENTRY 2
+  styleId?: StyleId; // the match's Style Cartridge, fixed by Round 1 (older rounds: MODERN COMIC)
+  packSlug?: string | null; // the Custom Deck Forge pack the match played, fixed by Round 1
 }
 
 export interface ComicRecord {
@@ -51,10 +54,12 @@ export interface ComicRecord {
   champion: "you" | "rival" | "tie";
   mode?: ComicMode; // strips stored before multiplayer are Quick Play
   winnerLabel?: string; // 1V1 and Party Mode: the headline ribbon ("CAPTAIN TOAST WINS!")
-  podium?: { name: string; color: string; score: number }[]; // 1V1 and Party Mode final standings, best first
+  podium?: { name: string; color: string; score: number }[]; // 1V1, Party Mode and AI Arena final standings, best first
+  styleId?: StyleId; // older strips: MODERN COMIC
+  packSlug?: string | null;
 }
 
-export type ComicMode = "quick" | "1v1" | "party";
+export type ComicMode = "quick" | "1v1" | "party" | "arena";
 
 /** One strip in the public gallery (public.published_comics). */
 export interface GalleryComic {
@@ -68,4 +73,5 @@ export interface GalleryComic {
   winnerLabel: string;
   roast: string;
   createdAt: string;
+  styleId: StyleId;
 }

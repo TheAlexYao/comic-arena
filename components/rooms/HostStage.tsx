@@ -9,6 +9,7 @@ import { DRAW_SECONDS, MAX_PLAYERS, VOTE_SECONDS, stageOf, type RoomPanelView, t
 import BlankText from "../BlankText";
 import NarratorBox from "../NarratorBox";
 import SoundControls from "../SoundControls";
+import { StylePill } from "../StylePicker";
 import QrCode from "./QrCode";
 import "./rooms.css";
 
@@ -293,6 +294,8 @@ export default function HostStage({ code }: { code: string }) {
         </Link>
         <span className="pill">ROOM <b>{code}</b></span>
         {stage !== "lobby" && <span className="pill">ROUND {round}/2</span>}
+        {view?.styleId && <StylePill styleId={view.styleId} />}
+        {view?.pack && <span className="pill dim">PACK: {view.pack.title.toUpperCase()}</span>}
         {stage !== "lobby" && <span className="pill dim">JOIN: {origin.replace(/^https?:\/\//, "")}/join</span>}
         <SoundControls />
       </header>

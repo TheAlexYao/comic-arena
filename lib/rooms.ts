@@ -1,4 +1,6 @@
 // Shapes and rules shared by the multiplayer API (1V1 and Party Mode) and the room screens.
+import type { WhiteCard } from "@/lib/deck";
+import type { StyleId } from "@/lib/styles";
 import type { Scores } from "@/lib/types";
 
 export type RoomMode = "1v1" | "party";
@@ -95,6 +97,9 @@ export interface RoomView {
   twist: string | null; // Round 2's narrator continuation, written for the winning Canon Panel 1
   canon: RoomPanelView | null; // Round 2: Canon Panel 1
   handIds: string[];
+  hand: WhiteCard[]; // the same hand with its card text (pack cards included), so the phone never looks cards up itself
+  styleId: StyleId; // the room's Style Cartridge
+  pack: { slug: string; title: string } | null; // the room's Custom Deck Forge pack
   submitted: boolean;
   roundDeadline: number | null;
   voteDeadline: number | null; // voting ends (vote) or the reveal moves on by itself (reveal)

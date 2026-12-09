@@ -6,11 +6,12 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { music, sfx } from "@/lib/client/audio";
 import { loadToken, roomAction, useCountdown, usePress, useRoom } from "@/lib/client/rooms";
 import { BADGE } from "@/lib/client/shapes";
-import { findWhite, type WhiteCard as Card } from "@/lib/deck";
+import type { WhiteCard as Card } from "@/lib/deck";
 import { DRAW_SECONDS, stageOf, type RoomPanelView, type RoomView } from "@/lib/rooms";
 import type { RoundResult } from "@/lib/types";
 import NarratorBox from "../NarratorBox";
 import SoundControls from "../SoundControls";
+import { StylePill } from "../StylePicker";
 import Slam from "../play/Slam";
 import Stage from "../play/Stage";
 import TurnSteps, { type LockPayload } from "./TurnSteps";
@@ -110,7 +111,7 @@ export default function PlayerRoom({ code }: { code: string }) {
   };
 
   const lock = async (p: LockPayload) => {
-    setSent({ round, doodle: p.sketch, bubble: p.bubble, whiteCard: p.whiteCardId ? (findWhite(p.whiteCardId)?.text ?? null) : null });
+    setSent({ round, doodle: p.sketch, bubble: p.bubble, whiteCard: p.whiteCardId ? (view?.hand.find((c) => c.id === p.whiteCardId)?.text ?? null) : null });
     await roomAction(code, token, { type: "submit", round, ...p });
     refresh();
   };
@@ -128,7 +129,7 @@ export default function PlayerRoom({ code }: { code: string }) {
   }
   if (!view) return <main className="play roomscreen"><div className="phonewait"><h1 className="inked">CONNECTING…</h1></div></main>;
 
-  const hand = view.handIds.map((id) => findWhite(id)).filter((c): c is Card => Boolean(c));
+  const hand: Card[] = view.hand ?? [];
   const me = view.players.find((p) => p.id === view.me?.playerId);
   const lockedCount = view.players.filter((p) => p.locked).length;
   const joinUrl = typeof window === "undefined" ? "" : `${location.origin}/join/${code}`;
@@ -313,6 +314,7 @@ export default function PlayerRoom({ code }: { code: string }) {
         </Link>
         <span className="round"><span className="m">{is1v1 ? "1V1" : "PARTY"} · </span>{code}{stage !== "lobby" ? ` · R${round}/2` : ""}</span>
         <span className="phase inked">{label}</span>
+        {stage === "lobby" && <StylePill styleId={view.styleId} />}
         {me && <span className="score"><b>{me.name} {me.score}</b>{is1v1 && opponent && <i>{opponent.name} {opponent.score}</i>}</span>}
         {stage === "draw" && (
           <span className={`clock${clockCls}`} role="timer" aria-label={`${Math.ceil(left)} seconds left`}>

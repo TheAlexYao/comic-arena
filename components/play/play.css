@@ -419,3 +419,24 @@
 @media (prefers-reduced-motion: reduce) {
   .play .rays, .play .rival .dot, .play .pick-actions .go.ready, .play .mascot, .play .burst i, .play .tone::after, .slam.black .rays, .play .idea.busy span { animation: none !important; }
 }
+
+/* Slice 2.5: header link row, Style Cartridge chips in Step 1, pack loading screen. */
+.play .barnav { order: 9; }
+.play .hand-label.has-style .stylepick { margin-left: auto; }
+.play.packgate { min-height: 100dvh; display: grid; place-items: center; }
+.play.packgate .phonewait { position: relative; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 14px; max-width: 560px; padding: 26px 20px; text-align: center; background: var(--taste-sun); color: var(--taste-ink); border: 5px solid var(--taste-ink); border-radius: 12px; box-shadow: 10px 10px 0 var(--taste-pink); }
+.play.packgate h1 { margin: 0; font-size: clamp(30px, 6vw, 46px); color: var(--taste-white); transform: rotate(-2deg); }
+.play.packgate p { margin: 0; font: 600 16px/22px var(--taste-sans); }
+.play.packgate .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.play.packgate .gold { height: 52px; padding: 0 22px; text-decoration: none; }
+.play.packgate .slabbtn { height: 52px; text-decoration: none; }
+@media (max-width: 768px) {
+  .play.on-draw .barnav, .play.on-slam .barnav, .play.on-twist .barnav { display: none; }
+  .play .hand-label.has-style { flex-wrap: nowrap; align-items: center; }
+  .play .hand-label.has-style .hint { display: none; }
+  .play .hand-label.has-style .stylepick { flex-wrap: nowrap; gap: 4px; }
+  .play .hand-label.has-style .stylepick .k { display: none; }
+}
+@media (max-width: 768px) {
+  .play .hand-label.has-style .tail { display: none; }
+}

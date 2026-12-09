@@ -1,4 +1,5 @@
 import "server-only";
+import { isPackCard } from "@/lib/packs";
 import { hasDb, sql, tx, type Db } from "@/lib/server/db";
 
 // Live White Card win-rates (public.card_stats), counted across Quick Play, 1V1 and Party Mode.
@@ -7,10 +8,11 @@ import { hasDb, sql, tx, type Db } from "@/lib/server/db";
 /** The fewest plays before a card shows a win-rate, so a 1-for-1 card never claims 100%. */
 export const MIN_PLAYS = 3;
 
-/** Add plays and wins. Null ids (freestyle panels) are skipped. Never throws: stats must not break a round. */
+/** Add plays and wins. Null ids (freestyle panels) and pack cards are skipped. Never throws: stats must not break a round. */
 export async function recordCards(plays: (string | null | undefined)[], wins: (string | null | undefined)[], db?: Db): Promise<void> {
-  const p = plays.filter((x): x is string => Boolean(x));
-  const w = wins.filter((x): x is string => Boolean(x));
+  // Custom Deck Forge cards (pk-...) stay out: the win-rates describe the core deck.
+  const p = plays.filter((x): x is string => Boolean(x) && !isPackCard(x));
+  const w = wins.filter((x): x is string => Boolean(x) && !isPackCard(x));
   if (!p.length && !w.length) return;
   const run = (q: string, v: unknown[]) => (db ? db.query(q, v) : sql(q, v));
   try {

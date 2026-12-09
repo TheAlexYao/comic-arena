@@ -6,6 +6,7 @@ import { music, sfx, typeOut, type TypeJob } from "@/lib/client/audio";
 import type { ComicRecord, PanelResult } from "@/lib/types";
 import NarratorBox from "./NarratorBox";
 import SoundControls from "./SoundControls";
+import { StylePill } from "./StylePicker";
 import "./comic.css";
 
 const loadImg = (src: string) =>
@@ -211,7 +212,7 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
 
   const { you, rival } = comic.finalScore;
   const headline = comic.winnerLabel ?? (comic.champion === "you" ? "YOU WIN!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!");
-  const again = comic.mode === "1v1" ? "/1v1" : comic.mode === "party" ? "/party" : "/play";
+  const again = comic.mode === "1v1" ? "/1v1" : comic.mode === "party" ? "/party" : comic.mode === "arena" ? "/watch" : "/play";
   const line = playing >= 0 ? comic.canon[playing] : null;
 
   return (
@@ -228,6 +229,8 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
           ) : (
             <span className="score"><b>YOU {you}</b><i>RIVAL {rival}</i></span>
           )}
+          {comic.mode === "arena" && <span className="stylepill arenapill">AI ARENA</span>}
+          {comic.styleId && <StylePill styleId={comic.styleId} />}
           <Link href="/gallery" className="slabbtn gallerylink" onClick={() => sfx("select")}>GALLERY</Link>
         </header>
 
@@ -248,7 +251,7 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
           </button>
           <button type="button" className={`slabbtn${done === "copy" ? " done" : ""}`} onClick={copy}>{done === "copy" ? "LINK COPIED!" : "COPY SHARE LINK"}</button>
           <button type="button" className={`slabbtn${done === "png" ? " done" : ""}`} onClick={download}>{done === "png" ? "PNG SAVED!" : done === "png-fail" ? "TRY AGAIN" : "DOWNLOAD PNG"}</button>
-          <Link href={again} className="slabbtn rematch" onClick={() => sfx("select")}>{comic.mode === "party" ? "NEW PARTY" : "REMATCH"}</Link>
+          <Link href={again} className="slabbtn rematch" onClick={() => sfx("select")}>{comic.mode === "party" ? "NEW PARTY" : comic.mode === "arena" ? "WATCH LIVE" : "REMATCH"}</Link>
         </div>
 
         {peek && (

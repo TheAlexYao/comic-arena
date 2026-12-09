@@ -2,12 +2,14 @@ import Link from "next/link";
 import { fillBlank } from "@/lib/deck";
 import type { GalleryComic } from "@/lib/types";
 import NarratorBox from "./NarratorBox";
+import SiteNav from "./SiteNav";
+import { StylePill } from "./StylePicker";
 import "./comic.css";
 import "./gallery.css";
 
-const MODE = { quick: "QUICK PLAY", "1v1": "1V1", party: "PARTY" } as const;
+const MODE = { quick: "QUICK PLAY", "1v1": "1V1", party: "PARTY", arena: "AI ARENA" } as const;
 
-/** The comic-magazine grid of recent published strips: mode badge, both panels with captions, winner, last word. */
+/** The comic-magazine grid of recent published strips: mode badge, style pill, both panels with captions, winner, last word. */
 export default function Gallery({ comics }: { comics: GalleryComic[] }) {
   return (
     <main className="comic gallery">
@@ -22,6 +24,7 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
             <Link className="slabbtn" href="/play">QUICK PLAY</Link>
             <Link className="slabbtn" href="/1v1">1V1</Link>
             <Link className="slabbtn" href="/party">PARTY MODE</Link>
+            <SiteNav current="gallery" />
           </nav>
         </header>
         {comics.length === 0 ? (
@@ -33,6 +36,7 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
                 <Link href={`/comic/${c.id}`} className="glink" aria-label={`Open the strip: ${fillBlank(c.blackCard, "…")}`}>
                   <div className="gtop">
                     <b className={`mode m-${c.mode}`}>{MODE[c.mode]}</b>
+                    <StylePill styleId={c.styleId} />
                     <span className="winner">{c.winnerLabel}</span>
                   </div>
                   <div className="page">

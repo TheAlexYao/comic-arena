@@ -1,5 +1,4 @@
 import "server-only";
-import { findWhite } from "@/lib/deck";
 import { narratorFallback } from "@/lib/narrator";
 import { lastWordFor, saveComic } from "@/lib/server/comics";
 import { judgeRoom, punchUpPlayerVisual, rivalMove } from "@/lib/server/comedy";
@@ -37,7 +36,7 @@ async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
     let refs = canonRefs;
     if (p.is_bot) {
       if (!sub) {
-        const hand = p.hand_ids.map((id) => findWhite(id)).filter((c) => c !== undefined);
+        const hand = p.hand_ids.map((id) => snap.deck.findWhite(id)).filter((c) => c !== undefined);
         const move = await rivalMove({ card: ctx.card, panelOne: ctx.panelOne, hand });
         // A retry after a timeout keeps the move a previous attempt already saved.
         [sub] = await sql<SubRow>(
@@ -46,13 +45,13 @@ async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
           [room.code, round, p.id, move.card?.id ?? null, move.bubble.slice(0, 70), move.gag, move.card ? null : move.fill],
         );
       }
-      prompt = panelPrompt({ round, card: ctx.card, panelOne: ctx.story, fill: fillOf(sub), bubble: sub.bubble, hasSketch: false, gag: sub.gag ?? undefined });
+      prompt = panelPrompt({ round, card: ctx.card, panelOne: ctx.story, fill: fillOf(snap, sub), bubble: sub.bubble, hasSketch: false, gag: sub.gag ?? undefined, styleId: room.style_id });
     } else {
       if (!sub) return null;
       const sketch = sub.sketch_url && SKETCH_KEY.test(sub.sketch_url) ? await getObject(sub.sketch_url) : null;
-      const fill = cardText(sub.white_card_id);
+      const fill = cardText(snap, sub.white_card_id);
       const boost = await punchUpPlayerVisual({ card: ctx.card, panelOne: ctx.panelOne, fill, bubble: sub.bubble, sketch });
-      prompt = panelPrompt({ round, card: ctx.card, panelOne: ctx.story, fill, bubble: sub.bubble, hasSketch: Boolean(sketch), boost: boost.visualBoost ?? undefined });
+      prompt = panelPrompt({ round, card: ctx.card, panelOne: ctx.story, fill, bubble: sub.bubble, hasSketch: Boolean(sketch), boost: boost.visualBoost ?? undefined, styleId: room.style_id });
       if (sketch) refs = [...canonRefs, sketch];
     }
     const panel = await renderPanel(prompt, refs);
@@ -76,15 +75,15 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
   const { room } = snap;
   const round = room.status === "r2_render" ? 2 : 1;
   try {
-    const card = roundCard(room, round);
+    const card = roundCard(snap, round);
     let panelOne: string | null = null;
     let story: string | undefined;
     let canon: ImageRef | null = null;
     if (round === 2) {
       const c = snap.subs.find((x) => x.id === room.r1_winner_submission_id);
       if (!c?.panel_url) throw new Error("Canon Panel 1 is missing");
-      story = panelStory(roundCard(room, 1), fillOf(c));
-      panelOne = `${story} (Narrator caption: ${c.narrator ?? narratorFallback(roundCard(room, 1), fillOf(c))})`;
+      story = panelStory(roundCard(snap, 1), fillOf(snap, c));
+      panelOne = `${story} (Narrator caption: ${c.narrator ?? narratorFallback(roundCard(snap, 1), fillOf(snap, c))})`;
       canon = await readMediaUrl(c.panel_url);
       if (!canon) throw new Error("Canon Panel 1 could not be loaded");
     }
@@ -103,7 +102,7 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
       card,
       panelOne,
       round,
-      entries: done.map((r) => ({ image: r.image, fill: cardText(r.sub.white_card_id), bubble: r.sub.bubble })),
+      entries: done.map((r) => ({ image: r.image, fill: cardText(snap, r.sub.white_card_id), bubble: r.sub.bubble })),
       crowd: room.mode === "party",
       deadlineMs: BUDGET_MS - (Date.now() - started),
     });
@@ -114,7 +113,7 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
       if (!locked || locked.room.status !== room.status || locked.room.lock_token !== token) return; // the lease moved on: another request owns this round now
       const judged = done.map((r, i) => ({
         ...r.sub,
-        narrator: verdict.narrators[i] ?? narratorFallback(card, fillOf(r.sub)),
+        narrator: verdict.narrators[i] ?? narratorFallback(card, fillOf(snap, r.sub)),
         next_prompt: verdict.nextPrompts?.[i] ?? null,
         crowd_line: verdict.crowdLines[i],
         critic_score: verdict.scores[i].total,
@@ -181,8 +180,8 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
         who: p?.display_name ?? "?",
         imageUrl: s.panel_url ?? "",
         bubble: s.bubble,
-        whiteCard: fillOf(s),
-        narrator: s.narrator ?? narratorFallback(roundCard(room, s.round), fillOf(s)),
+        whiteCard: fillOf(snap, s),
+        narrator: s.narrator ?? narratorFallback(roundCard(snap, s.round), fillOf(snap, s)),
         scores: s.critic_breakdown ?? { concept: 0, comedy: 0, wildcard: 0, bonus: 0, total: 0 },
       };
     };
@@ -195,12 +194,12 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
     const podium = [...players].sort((a, b) => b.score - a.score || critic(b.id) - critic(a.id)).map((p) => ({ name: p.display_name, color: p.color, score: p.score }));
     const tied = podium.length > 1 && podium[0].score === podium[1].score;
     const winnerLabel = tied ? "DEAD HEAT!" : room.mode === "party" ? `${podium[0].name} IS THE PARTY CHAMPION!` : `${podium[0].name} WINS!`;
-    const twist = roundCard(room, 2);
-    const sign = await lastWordFor(roundCard(room, 1), twist, canon);
+    const twist = roundCard(snap, 2);
+    const sign = await lastWordFor(roundCard(snap, 1), twist, canon);
     const comic: ComicRecord = {
       id: room.match_id,
       createdAt: new Date().toISOString(),
-      blackCard: roundCard(room, 1),
+      blackCard: roundCard(snap, 1),
       twistCard: twist,
       canon,
       cut,
@@ -211,6 +210,8 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
       mode: room.mode,
       winnerLabel,
       podium,
+      styleId: room.style_id,
+      packSlug: snap.pack?.slug ?? null,
     };
     if (!(await holdsLease(code, token))) return "busy"; // the lease moved on while the Critic wrote
     console.info(`[room] ${code} publishing ${comic.id} lastWord=${sign.model ?? "canned"}`);

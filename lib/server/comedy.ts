@@ -18,7 +18,7 @@ const ENDPOINT = "https://generativelanguage.googleapis.com/v1beta/models";
 
 const VOICE = `COMEDY RULES (strict, for every line you write):
 1. No puns, no wordplay, no double meanings, no rhymes, no dad jokes. A line is funny because of what a character does, wants or refuses to notice, never because a word sounds like another word. Banned examples: "a one-wheel-stand riddle", "100% mortality reduction", "a punch line, not a punch card".
-2. Deadpan specificity: one oddly exact, mundane detail beats a big general claim (a laminated sign, the second-best stapler, eleven minutes, a lanyard, a damp receipt).
+2. Deadpan specificity: one oddly exact, mundane detail that belongs to THIS scene beats a big general claim. Invent it fresh from the scene; skip stock office props (lanyards, laminated signs, clipboards, staplers, receipts, binders) unless the scene already has them.
 3. Physical escalation: things get one step worse than they should, and somebody treats it as routine.
 4. Characters commit: they calmly defend an insane choice, ask a procedural question at the worst moment, or are quietly proud of something terrible.
 5. Energy: a single-panel newspaper gag cartoon where animals act like tired office workers, an awkward sketch-comedy character who will not back down, and the cheerful narrator of a kids' cartoon announcing time jumps.
@@ -391,7 +391,7 @@ const ANGLES = [
   "a small, petty demand in the middle of a disaster",
 ];
 
-const IDEA_FALLBACKS = ["I have filled out the form twice.", "Nobody touch the good stapler.", "This is fine. I have a lanyard.", "I was told there would be chairs."];
+const IDEA_FALLBACKS = ["I have filled out the form twice.", "Nobody touch the good scissors.", "This is fine. I stretched first.", "I was told there would be chairs."];
 
 /** One deadpan speech bubble for the player to keep, edit or ignore. */
 export async function suggestBubble(opts: { card: string; fill: string | null; panelOne: string | null }): Promise<{ bubble: string; model: string | null }> {

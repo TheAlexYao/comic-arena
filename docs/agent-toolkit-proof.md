@@ -505,3 +505,46 @@ RLS on 13 of 13 public tables; anon probe identical to preview
 GET /, /play, /1v1, /party, /watch, /gallery, /packs, /comic/prod-81b01799-919c-4631-8, /api/arena/state -> 200
 Quick Play API: 30.9s, Critic gemini-4-neon, degraded [], Panel 4 verbatim, preview JPEG 200, publish 200
 ```
+
+### 14. Comedy on `gemini-4-argon` and 4-panel strips without a spoiler caption (2026-12-09)
+
+`gemini-4-argon` won a blind comedy bake-off graded by three judges from other model families (70.1/100, no corporate-slop lines). It now writes every 4-panel script, judges the strips, writes ✨ IDEA lines and forges packs. Each of those calls gets a `gemini-4-neon` spare if argon is still out after a few seconds (7s script, 6.5s idea, 11s Critic, 9-10s forge), then Bedrock, then a canned line. No new secret: the same `GEMINI_API_KEY` Amplify secret. No schema change, so no migration.
+
+- **Comedy laws** in every prompt: no corporate or HR jokes (policies, forms, permits, waivers, compliance, meetings), no puns or wordplay, no real brands. The Showrunner writes each strip in one of four comedy archetypes picked at random (bait-and-switch twist with a silent Panel 3, delusional gaslighting, painfully petty insecurity, visual slapstick escalation) with at least one of Panels 1 to 3 silent or nearly silent. The archetype is stored on the script.
+- **AI Arena personas** rewritten without policy or bylaw jokes: Gaslight Gary, Goblin Intern, the paranoid 1950s Noir Detective, the snobbish Victorian Ghost, Cul-de-sac Carol. Their stored ids are unchanged.
+- **No narrator caption on 4-panel strips**, so nothing spoils Panel 1: Showtime, `/comic/<id>`, the lightbox, the Party TV and phone, `/watch`, the gallery and DOWNLOAD PNG show only the title and badges above the 2x2 art. New scripts no longer ask for a narrator line. PLAY THE STRIP steps Panel 1 to 4 (buttons 1 2 3 4 jump to a panel); a silent panel holds 1.5s with a *(silent beat)* caption and no blips. Legacy 2-panel strips keep their yellow caption boxes.
+- **Party TV podium**: ties now break on the Critic's total, as the published comic's podium does.
+
+**Preview** (first `bral252i1v`, final `rbi039uu1r`):
+
+```text
+POST /api/duel/idea x3 -> 200 in 5.9-8.7s, x-comedy-model gemini-4-argon
+  "Refund me or he eats your eyeglasses!" / "He got the blue kickboard I wanted!" / "YOU GUYS DON'T HAVE A TRAVEL BRICK?"
+Quick Play, real browser at 1280x800 (mouse sketch, White Card 'A "Wet Floor" sign used as a shield', blank bubble):
+  round API 36.9s (server 34.7s): scripts 7.5s / 10.5s, 2K renders done at 20.7s / 26.4s, Critic 8.0s
+  models: scripts gemini-4-argon, strips gemini-nano-banana-3, Critic gemini-4-argon; degraded []
+  Showtime: 0 narrator boxes, titles "BOARDING GROUP NINE" / "THE CARRY-ON LIMIT"
+  /comic/48f3d1b5-...: 0 narrator boxes, Guided View buttons 1 2 3 4
+  PLAY THE STRIP: P1 0.0s -> P2 2.8s -> P3 5.8s (SILENT BEAT, "(silent beat)") -> P4 7.3s -> zoomed out 10.0s
+  jump button 3 -> Panel 3 silent beat; DOWNLOAD PNG 2112x2350 (title, 2K strip, footer; no caption bar)
+Quick Play API x2 on later builds: 40.9s and 39.4s server time, every script and Critic call gemini-4-argon, degraded []
+Legacy /comic/f457309a-381e-457a-ad33-1f78755d8753 200 with its 2 yellow caption boxes
+/, /play, /watch, /packs, /gallery 200; Step 1 and Step 2 at 390x844: zero extra scroll, IDEA chip present
+```
+
+Sample strip from the browser run (AI Rival, archetype petty-insecurity, "THE CARRY-ON LIMIT"): P1 "TOO LONG. THIS GOES IN THE BIN." P2 "BORROW MINE. ONLY IF YOU ASK NICE." P3 silent close-up of the wizard's twitching eye. P4 "I DON'T OWE YOU A FAVOR, GREG." as he shoves the smug little wizard into the overhead bin. Critic: 92 to 56.
+
+**Independent Codex review** (`review-agent`, GPT): first pass 4 findings: fixed 3 (script time cap left too little for a render retry, raw error text in logs, the old `GEMINI_COMEDY_FAST_MODEL` name ignored) and kept 1 by design (the neon spare runs inside the primary call's window on purpose, so a rescue never stretches the call's time limit; now documented on the plan type). Second pass 5 findings on the fixes: fixed the script cap (now 22s, leaving a slow render plus one retry inside the 46s render cutoff), a late Critic call now sends its spare at half the remaining window, Gemini HTTP bodies are no longer logged, the legacy boost and Rival plans keep a slot for Bedrock, and the README. Two reviews is the cap for this deliverable.
+
+**Production** (`379nlrls8o`, then the final prompt tweak `dlnq1d1e9f`):
+
+```text
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID dlnq1d1e9f created in Environment production!
+  ✓ Deployment succeeded! (47s)   no new migrations, 6 already applied
+GET /, /play, /watch, /packs, /gallery, /comic/prod-81b01799-919c-4631-8 -> 200 (legacy strip keeps 2 caption boxes)
+POST /api/duel/idea -> 200 in 4.8-9.4s, gemini-4-argon ("He memorized the serial number by smell.")
+Quick Play API: 34.9s server 34.3s, scripts 9.9s / 11.9s, Critic 9.2s, all gemini-4-argon, degraded [], 0 caption boxes
+```
+
+To undo: redeploy `e37c67d` to production (no database change to roll back). Strips published since this deploy have no narrator line, so the older page would show a card-based caption above them; a forward fix is the better option.

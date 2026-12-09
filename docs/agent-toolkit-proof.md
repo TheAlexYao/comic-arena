@@ -266,3 +266,100 @@ POST /api/duel/idea x3 -> 200 in 2.7-3.1s, x-comedy-model gemini-4-hydrogen
   "It's a load-bearing folding table."
 POST /api/duel/idea with an unknown card id -> 400
 ```
+
+### 11. Slice 2: Amplify Gen 3 managed Postgres, 1V1, Party Mode, gallery and live card win-rates (2026-12-08)
+
+The agent loaded the `aws-amplify` skill and followed `references/backend-add.md`, `backend-migrations-create.md`, `backend-auth-grants-rls.md`, `backend-database-cloud.md`, `backend-database-orm.md`, `backend-sdk-admin.md` and `backend-deploy.md`. Docker is not running on this Mac, so the backend was created and tested on the cloud `preview` environment first, and `production` was deployed only after preview passed every check (approved by Alex for this pass).
+
+**Backend creation** (the app was already online with no backend: `"Backend": null`):
+
+```text
+$ aws amplifygen3 local backend add --profile default --region us-east-1
+Installing @aws-amplifygen3/backend-client-js, @aws-amplifygen3/auth-js, @aws-amplifygen3/postgrest-js, @aws-amplifygen3/db-js...
+{"ok": true, "data": {"app": "comic-arena", "type": "fullstack", "config": "amplify.jsonc (updated)", ...}}
+# amplify.jsonc now ends with  "backend": {}   (.secrets/ and amplify.local.json are gitignored, never committed)
+
+$ aws amplifygen3 deploy -e preview --profile default --region us-east-1
+→ App "comic-arena" has no backend; creating it from amplify.jsonc...
+DeploymentID ob4xgakd3f created in Environment preview!
+  ✓ Migrations applied in 22s (1 applied)
+  ✓ Deployment succeeded! (54s)
+✓ Backend READY on branch source-upload: 1 migration applied (20261209032840_comic_arena_multiplayer); /health answers 200 after 1s
+```
+
+That first migration is the empty scaffold `local migration create` wrote; the provisioning deploy picked it up before the SQL went in, and an applied migration can never change, so it stays byte-for-byte (`-- comic arena multiplayer`). The schema is in later files, each dry-run first inside a rolled-back transaction on the preview database (`aws amplifygen3 db query "begin; <file> ...; rollback;" --env preview`).
+
+**Schema** (`migrations/`, all tables in `public`, RLS enabled in every file):
+
+| Migration | What it adds |
+|---|---|
+| `20261209033152_multiplayer_rooms_votes_card_stats_gallery_rate_limits` | `rooms`, `room_players`, `room_submissions`, `room_votes`, `card_stats`, `published_comics`, `rate_limits` |
+| `20261209035749_room_lease_tokens_render_attempts_stat_events` | `rooms.lock_token`, `rooms.press_attempts`, `stat_events` (review fixes) |
+| `20261209041131_index_room_foreign_keys` | covering indexes for the two foreign keys `db lint` flagged |
+
+Access model: the room tables, `rate_limits` and `stat_events` are server-only (no grant to `anon` or `authenticated`, plus a restrictive `using (false)` policy for both roles). `card_stats` and `published_comics` are public read models: `select` only, through one policy each. All writes go through the Next.js API routes, which connect with `@aws-amplifygen3/db-js` + `pg` (deployed: the branch's Postgres relay with an AWS Sign-In token; no database URL or password anywhere) and check a SHA-256-hashed per-player room token on every request.
+
+**Probes as `anon` against the deployed preview Data API** (publishable key only):
+
+```text
+GET  /rest/room_players, room_submissions, room_votes, rate_limits -> 401 42501 "no SELECT privilege"
+POST /rest/rooms                                                   -> 401 42501 "no INSERT privilege"
+GET  /rest/published_comics, /rest/card_stats                      -> 200 (public read models)
+POST /rest/card_stats, PATCH /rest/published_comics                -> 401 42501 (read-only)
+```
+
+**Preview checks:**
+
+```text
+$ aws amplifygen3 app get --app comic-arena --output json      -> Backend.Status: READY
+$ aws amplifygen3 migration list --env preview
+Migrations for environment 'preview' of app 'comic-arena': 4 applied, 0 pending
+  20261209032840_comic_arena_multiplayer                                 applied  ob4xgakd3f
+  20261209033152_multiplayer_rooms_votes_card_stats_gallery_rate_limits  applied  ovv0afehrz
+  20261209035749_room_lease_tokens_render_attempts_stat_events           applied  et6oyztkaq
+  20261209041131_index_room_foreign_keys                                 applied  7ymf6sarg6
+$ aws amplifygen3 db lint --env preview --psql /opt/homebrew/bin/psql
+  0 errors, 0 rls_disabled_in_public. Only warnings: no_api_grant on the 6 server-only tables (intended).
+$ aws amplifygen3 db query "select relname, relrowsecurity from pg_class ..." --env preview
+  card_stats, published_comics, rate_limits, room_players, room_submissions, room_votes, rooms, stat_events: all t
+```
+
+**Live end-to-end tests on preview** (deployment `7bggqlhk6f` / `et6oyztkaq` / `5quzij035g`, headless Chromium + API scripts):
+
+```text
+Quick Play regression: r1 200 (25.7s), r2 200, degraded [], panels gemini-nano-banana-3, critic gemini-4-neon,
+  publish 200, /comic/qa-mxflcff6-m50mbi 200; its row is in published_comics and its cards in card_stats
+1V1 private (desktop 1280x800 + phone 390x844): create, join by link, both draw + IDEA + LOCK IN, parallel render,
+  blind Critic, reveal desk with names, Round 2 continuation, both land on /comic/room-hxjx-ucxzl7k0
+1V1 Quick Match: 5-second countdown, AI Rival dropped in after 5.9s, 2 rounds, /comic/room-nszk-kmcm0ev1
+Party Mode (TV 1280x720 + 2 phones 390x844 + 1 AI bot): QR lobby, START PARTY!, phones draw (0px extra scroll on
+  Step 1 and Step 2), TV press desk, anonymous lettered vote (own panel disabled), CANON LOCKED! with the Critic's
+  crowd line, Round 2 off Canon Panel 1, podium, /comic/room-sphc-rs5m5nmm, first strip in /gallery
+Anti-cheat probes: card not in hand 400, double LOCK IN 409, self-vote 403, player START 403, third 1V1 join 409,
+  a second concurrent render/publish call answers {"busy":true} (one lease does the paid work)
+Live win-rate badge: /api/deck/stats {"w-char-04":[3,3],"w-prop-30":[3,1]}; /play showed "33% WIN" on w-prop-30
+  and no badge on any card under 3 plays
+Console errors in every UI run: none
+```
+
+**Independent Codex review** (`review-agent`, GPT): 7 findings on the first pass (late votes counted, no lease ownership, failed Party panels dropped, no render retry cap, sketch uploads before validation, double-counted Quick Play stats, swallowed gallery failure), 2 on the second (stale publish overwrite, racing sketch overwrite), 2 on the third (S3 409 handling, lease cleanup on the final update), none on the fourth. All fixed and re-verified on preview.
+
+**Production:**
+
+```text
+$ aws amplifygen3 deploy -e production --profile default --region us-east-1
+DeploymentID qki6ilr4ql created in Environment production!
+  ✓ Migrations applied in 23s (4 applied)
+  ✓ Deployment succeeded! (1m 02s)
+✓ Backend READY on branch production: 4 migrations applied (newest 20261209041131_index_room_foreign_keys); /health answers 200 after 1s
+✓ https://comic-arena.amplify.app answers 200 after 1s
+
+$ aws amplifygen3 migration list --env production   -> 4 applied, 0 pending (all qki6ilr4ql)
+$ aws amplifygen3 db lint --env production          -> 0 errors; only the intended no_api_grant warnings
+RLS on all 8 public tables
+GET /, /1v1, /party, /gallery, /join, /play, /api/deck/stats -> 200
+Title slabs: QUICK PLAY, 1V1, PARTY MODE (no gallery link on the title screen); 1V1 -> /1v1, PARTY MODE -> /party
+Live Party room created on production (TV lobby with QR rendered); zero console errors
+Full Quick Match on production: AI Rival after 5s, r1 + r2 rendered and judged, publish 200,
+  /comic/room-qjrj-zxkplo9v 200 and listed in production /gallery ("DEAD HEAT!")
+```

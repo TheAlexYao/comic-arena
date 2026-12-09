@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import ComicStrip from "@/components/ComicStrip";
+import { fillBlank } from "@/lib/deck";
 import { getComic } from "@/lib/server/comics";
 
 export async function generateMetadata({ params }: PageProps<"/comic/[id]">): Promise<Metadata> {
@@ -9,7 +10,7 @@ export async function generateMetadata({ params }: PageProps<"/comic/[id]">): Pr
   if (!comic) return { title: "Comic not found · Comic Arena" };
   return {
     title: "A Comic Arena strip",
-    description: `${comic.blackCard} Plot twist: ${comic.twistCard}`,
+    description: `${fillBlank(comic.blackCard, comic.canon[0]?.whiteCard ?? "their own drawing")} ${fillBlank(comic.twistCard, comic.canon[1]?.whiteCard ?? "their own drawing")}`,
   };
 }
 

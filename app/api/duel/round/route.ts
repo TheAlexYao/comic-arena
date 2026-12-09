@@ -1,14 +1,14 @@
 import { dealHand, findBlack, findWhite } from "@/lib/deck";
-import { judge, rivalMove } from "@/lib/server/bedrock";
+import { judge, rivalMove, type CriticEntry } from "@/lib/server/bedrock";
 import { renderPanel, type ImageRef } from "@/lib/server/gemini";
-import { panelPrompt } from "@/lib/server/prompts";
+import { jokeLine, panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult, Scores } from "@/lib/types";
 
 // One round of the Comedy Showdown. Everything that can run at once does:
 //   player panel render ──────────────┐
-//   rival move -> rival panel render ─┴-> Comic Critic (vision) -> stored round result
+//   rival move -> rival panel render ─┴-> Comic Critic (vision, blind A/B) -> stored round result
 export const maxDuration = 60;
 
 const MATCH_ID = /^[a-z0-9-]{8,40}$/;
@@ -69,6 +69,7 @@ export async function POST(req: Request) {
   // Round 1 names its Black Card; Round 2 builds on the stored Round 1 result, so the canon cannot be faked.
   let blackCard: string;
   let twist: string | null = null;
+  let panelOne: string | null = null;
   let canonUrl: string | null = null;
   let canon: ImageRef | null = null;
   if (round === 1) {
@@ -82,6 +83,7 @@ export async function POST(req: Request) {
     if (!r1) return bad("Round 1 for this match was not found. Start a new match.", 409);
     blackCard = r1.blackCard;
     twist = twistCard.text;
+    panelOne = panelStory(r1.blackCard, r1[r1.winner].whiteCard);
     canonUrl = r1[r1.winner].imageUrl;
     canon = await readMediaUrl(canonUrl);
     if (!canon) return bad("Canon Panel 1 could not be loaded. Start a new match.", 409);
@@ -101,19 +103,21 @@ export async function POST(req: Request) {
   const degraded: string[] = [];
   const mark = (k: string) => (timings[k] = Date.now() - t0);
   const canonRefs = canon ? [canon] : [];
+  const card = twist ?? blackCard; // the card whose blank this round fills
+  const story = panelOne ?? undefined;
 
   try {
     // Player panel starts right away.
     const playerRender = renderPanel(
-      panelPrompt({ round, blackCard, twist, whiteCard: white?.text ?? null, bubble, hasSketch: Boolean(sketch) }),
+      panelPrompt({ round, card, panelOne: story, fill: white?.text ?? null, bubble, hasSketch: Boolean(sketch) }),
       sketch ? [...canonRefs, sketch] : canonRefs,
     ).then((p) => (mark("playerPanel"), p));
 
     // Rival picks from its own hand (never the player's cards), then renders.
     const rivalHand = dealHand([...handIds, ...(white ? [white.id] : [])]);
-    const rivalPromise = rivalMove({ blackCard, twist, hand: rivalHand }).then((m) => (mark("rivalMove"), m));
+    const rivalPromise = rivalMove({ card, panelOne, hand: rivalHand }).then((m) => (mark("rivalMove"), m));
     const rivalRender = rivalPromise.then((m) =>
-      renderPanel(panelPrompt({ round, blackCard, twist, whiteCard: m.card.text, bubble: m.bubble, hasSketch: false, gag: m.gag }), canonRefs).then(
+      renderPanel(panelPrompt({ round, card, panelOne: story, fill: m.card.text, bubble: m.bubble, hasSketch: false, gag: m.gag }), canonRefs).then(
         (p) => (mark("rivalPanel"), p),
       ),
     );
@@ -126,27 +130,29 @@ export async function POST(req: Request) {
     // Each attempt writes to fresh keys, so a retry can never replace a panel another strip points at.
     const base = `${matchId}/r${round}`;
     const nonce = crypto.randomUUID().slice(0, 8);
+
+    // Blind judging: a coin flip decides which panel the Critic sees as ENTRY 1. Neither entry says who made it,
+    // and the scores are mapped back to the right side afterwards. Cards earn no bonus over freestyle.
+    const entryA: CriticEntry = { image: pa, joke: jokeLine(card, white?.text ?? null, Boolean(sketch)), fill: white?.text ?? null, bubble };
+    const entryB: CriticEntry = { image: pb, joke: jokeLine(card, rival.card.text, false), fill: rival.card.text, bubble: rival.bubble };
+    const blindOrder = Math.random() < 0.5 ? "ab" : "ba";
+    const setup = panelOne
+      ? `Round 2, the final panel. Panel 1 of the strip (the same for both entries) showed: "${panelOne}". Each entry is a Panel 2 that fills this twist card: "${twist}".`
+      : `Round 1. Each entry fills this card: "${blackCard}".`;
     const [[urlA, urlB], verdict] = await Promise.all([
       Promise.all([
         putMedia(`panels/${base}-a-${nonce}.${ext(pa.type)}`, pa.body, pa.type),
         putMedia(`panels/${base}-b-${nonce}.${ext(pb.type)}`, pb.body, pb.type),
       ]),
-      judge({
-        blackCard,
-        twist,
-        a: { image: pa, bubble, whiteCard: white?.text ?? null, sketched: Boolean(sketch) },
-        b: { image: pb, bubble: rival.bubble, whiteCard: rival.card.text, sketched: false },
-      }).then((v) => (mark("critic"), v)),
+      judge({ setup, entries: blindOrder === "ab" ? [entryA, entryB] : [entryB, entryA] }).then((v) => (mark("critic"), v)),
     ]);
     if (verdict.degraded) degraded.push("critic");
     mark("total");
+    const [scoresA, scoresB]: Scores[] = blindOrder === "ab" ? verdict.scores : [verdict.scores[1], verdict.scores[0]];
 
     const multiplier = round === 2 ? 1.5 : 1;
-    const withBonus = (s: Scores, played: boolean): Scores => (played ? { ...s, bonus: 5, total: s.total + 5 } : s);
-    verdict.a = withBonus(verdict.a, Boolean(white));
-    verdict.b = withBonus(verdict.b, true);
-    const a: PanelResult = { side: "a", who: "YOU", imageUrl: urlA, bubble, whiteCard: white?.text ?? null, scores: verdict.a };
-    const b: PanelResult = { side: "b", who: "AI RIVAL", imageUrl: urlB, bubble: rival.bubble, whiteCard: rival.card.text, gag: rival.gag, scores: verdict.b };
+    const a: PanelResult = { side: "a", who: "YOU", imageUrl: urlA, bubble, whiteCard: white?.text ?? null, scores: scoresA };
+    const b: PanelResult = { side: "b", who: "AI RIVAL", imageUrl: urlB, bubble: rival.bubble, whiteCard: rival.card.text, gag: rival.gag, scores: scoresB };
     const result: RoundResult = {
       matchId,
       round,
@@ -160,9 +166,10 @@ export async function POST(req: Request) {
       canonImageUrl: canonUrl,
       timings,
       degraded,
+      blindOrder,
     };
     await putJson(`rounds/${matchId}/r${round}.json`, result);
-    console.info(`[round] ${matchId} r${round} ${JSON.stringify(timings)} models=${pa.model},${pb.model} degraded=${degraded.join(",") || "none"}`);
+    console.info(`[round] ${matchId} r${round} ${JSON.stringify(timings)} models=${pa.model},${pb.model} blind=${blindOrder} degraded=${degraded.join(",") || "none"}`);
     return Response.json(result, { headers: { "x-rounds-remaining": String(budget.remaining) } });
   } catch (e) {
     refundRound(ip);

@@ -3,19 +3,20 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-ffc62e.svg)](LICENSE)
 ![Built on AWS Amplify Gen 3](https://img.shields.io/badge/AWS-Amplify%20Gen%203-ff3d8b.svg)
 
-**A two-round comic battle you draw yourself.** A Black Card sets the scene, you sketch a gag, play a wildcard and write one speech bubble, and an AI Rival does the same. Both panels are rendered live as real comic art, a tuxedo-cat Comic Critic scores them on three bars and roasts both, and the winner becomes canon. Round 2 drops a 1.5x Plot Twist that builds on the winning panel, and the match ends as a shareable two-panel comic strip.
+**A two-round comic battle you draw yourself.** A Black Card sets up a joke with a blank, you fill it with a White Card or your own drawing, sketch the gag and write an optional speech bubble, and an AI Rival does the same. Both panels are rendered live as real comic art, a tuxedo-cat Comic Critic judges them blind on three bars and roasts both, and the winner becomes canon. Round 2 drops a 1.5x Plot Twist that escalates the winning panel's story, and the match ends as a shareable two-panel comic strip.
 
 Built for the AWS Amplify "Amplify Your Ideas" hackathon (`#personal-expression`).
 
 ## How a match works (about 90 seconds)
 
 1. **Title screen.** Pick **QUICK PLAY** to battle the AI Rival right away. No sign-up. (**1V1** and **PARTY MODE** preview the next update and jump into Quick Play.)
-2. **Round 1 Black Card.** A comedy prompt slams onto the screen, for example *"A medieval knight trying to return a cursed toaster at a wholesale club."*
-3. **Draw it (45 seconds).** Sketch on the ring-bound pad (6 markers, 3 brush sizes, Undo, Clear; mouse, pen or finger), write one speech bubble (up to 70 characters), and tap one of three collectible White Wildcards for +5 points, or go freestyle. Hit **LOCK IN!** or let the clock run out.
-4. **Ink drying.** Your sketch drops onto the desk as a printing plate while both panels render in parallel and the Critic heckles.
-5. **Showtime.** Each panel flips over and its speech bubble types out, the Critic types a roast while the three score bars fill, and the winner gets the starburst knockout and the **CANON LOCKED!** stamp. The loser gets **CUT!**
-6. **Round 2 Plot Twist (1.5x points).** A twist card drops and both players build Panel 2 on top of Canon Panel 1, with the same characters and art style.
-7. **The strip.** The finished two-panel comic gets a permanent link (`/comic/<id>`), a read-along playback, a peek at the two cut panels, a PNG download and a rematch button.
+2. **Round 1 Black Card.** A fill-in-the-blank setup slams onto the screen, for example *"Medusa is at the hair salon, and the stylist tries to stay calm using _____."*
+3. **Step 1: pick your play (no clock).** Tap one of three collectible White Cards and watch it slot into the blank, then hit **DRAW THIS →**. Or hit **FREESTYLE · DRAW ANYTHING** and your drawing fills the blank. Cards and freestyle score on equal terms.
+4. **Step 2: draw and caption (60 seconds).** The clock starts now. The joke you are drawing stays pinned at the top (**← CARDS** goes back without losing your sketch). Sketch on the ring-bound pad (6 markers, 3 brush sizes, Undo, Clear; mouse, pen or finger), add an optional speech bubble (up to 70 characters) and hit **LOCK IN!**, or let the clock run out. On a phone the whole step fits one screen, so drawing never scrolls the page.
+5. **Ink drying.** Your sketch drops onto the desk as a printing plate while both panels render in parallel and the Critic heckles.
+6. **Showtime.** Each panel flips over and its speech bubble types out, the Critic types a roast while the three score bars (Visual gag 40, Comedy 35, Fit 25) fill, and the winner gets the starburst knockout and the **CANON LOCKED!** stamp. The loser gets **CUT!**
+7. **Round 2 Plot Twist (1.5x points).** A twist card with its own blank escalates the story (*"THE BOSS WALKS IN and immediately blames _____."*). Both players build Panel 2 on Canon Panel 1: same characters and art style, new poses, expressions and camera angle.
+8. **The strip.** The finished two-panel comic gets a permanent link (`/comic/<id>`), the Critic's last word on the two published panels, a read-along playback, a peek at the two cut panels, a PNG download and a rematch button.
 
 ## Sound
 
@@ -38,8 +39,9 @@ Browser (Next.js 16 App Router, React 19)
   ▼
 AWS Amplify Gen 3 (hosting + server compute, preview environment)
   ├── Amazon Bedrock  (first-party `bedrock` integration, Amazon Nova 2 Lite)
-  │     AI Rival picks its funniest wildcard, writes a line and a visual gag
-  │     Comic Critic looks at both rendered panels (vision) and scores + roasts them
+  │     AI Rival picks the card that fills the blank funniest, writes a line and a visual gag
+  │     Comic Critic judges both rendered panels blind (vision) and scores + roasts them
+  │     Comic Critic signs off on the published strip, looking only at its 2 canon panels
   ├── Amazon S3       (first-party `s3` integration, private bucket)
   │     rendered panels, round results, published comic strips
   └── Gemini API      (server-side fetch, key stored as an Amplify secret)
@@ -52,6 +54,7 @@ Notes on the design:
 
 - **No AWS keys anywhere.** Amplify Gen 3 integrations inject `BUCKET_NAME`, `BUCKET_REGION`, `BEDROCK_MODEL_ID` and `BEDROCK_REGION` and scope the app's runtime role to just that bucket and that model. `GEMINI_API_KEY` is an Amplify secret, read only by server code.
 - **The canon cannot be faked.** Round results are written to S3 by the server. Round 2 reads Canon Panel 1 from the stored Round 1 result, and a published strip is assembled only from stored results. Card text is looked up by id on the server.
+- **Blind judging.** A coin flip decides which panel the Critic sees first. Both are labelled ENTRY 1 and ENTRY 2 with nothing saying who made them, and the scores are mapped back afterwards (`blindOrder` in each stored round). The rubric weighs the drawing first, and a silent visual gag counts as much as a witty caption.
 - **Cost guardrail.** Each visitor IP gets 12 live rounds per hour (`RATE_LIMIT_ROUNDS_PER_HOUR`). A round that fails on the server is not counted.
 - **Nothing crashes the reveal.** If the Critic call fails, the round still finishes with a simple fallback score and line. If Nano Banana 3 fails, the server retries once on the fallback image model.
 
@@ -123,7 +126,7 @@ components/                title screen, mode preview, sketch pad, cards, reveal
 lib/deck.ts                the comedy deck and dealing rules
 lib/server/                Gemini, Bedrock, S3, prompts, rate limit
 lib/client/audio.ts        Web Audio SFX, speech blips, music and ducking
-data/comedy-deck.json      40 Black Cards, 25 Plot Twists, 120 White Wildcards (PG-13, no brands)
+data/comedy-deck.json      40 fill-in-the-blank Black Cards, 25 Plot Twists, 120 White Cards (PG-13, no brands)
 public/assets/             logo, Critic mascot, deck stickers, title-wall panels, music
 ```
 

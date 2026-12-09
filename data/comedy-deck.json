@@ -9,8 +9,8 @@
     "hand_size": 3,
     "deal_rule": "Deal each hand of 3 white cards from 3 different categories.",
     "max_chars": {
-      "round1_prompts": 95,
-      "round2_twists": 70,
+      "round1_prompts": 106,
+      "round2_twists": 72,
       "white_cards": 45
     },
     "counts": {
@@ -23,334 +23,335 @@
         "corporate_mundane": 30,
         "escalations": 30
       }
-    }
+    },
+    "format": "Every Black Card and Twist Card has one _____ blank. A White Card or the player's own drawing fills it."
   },
   "round1_prompts": [
     {
       "id": "r1-01",
-      "text": "A medieval knight trying to return a cursed toaster at a wholesale club",
+      "text": "A medieval knight tries to return a cursed toaster, but his only proof of purchase is _____.",
       "brand": null
     },
     {
       "id": "r1-02",
-      "text": "A raccoon who just stole the Mayor's golden jetpack at City Hall",
+      "text": "A raccoon just stole the Mayor's golden jetpack, and City Hall's last line of defense is _____.",
       "brand": null
     },
     {
       "id": "r1-03",
-      "text": "An alien intern breaking the startup espresso machine on Day 1",
+      "text": "An alien intern broke the office espresso machine on Day 1, so HR replaced it with _____.",
       "brand": null
     },
     {
       "id": "r1-04",
-      "text": "A grandma sneaking a golden alpaca out of the museum in a baby stroller",
+      "text": "Grandma is sneaking a golden alpaca out of the museum. Her disguise: _____.",
       "brand": null
     },
     {
       "id": "r1-05",
-      "text": "A dragon wedged into the middle seat of a budget airline flight",
+      "text": "A dragon is wedged into the middle seat of a budget flight, right next to _____.",
       "brand": null
     },
     {
       "id": "r1-06",
-      "text": "A pirate captain applying for a mortgage with a treasure map as proof of income",
+      "text": "A pirate captain applies for a mortgage and lists _____ as proof of income.",
       "brand": null
     },
     {
       "id": "r1-07",
-      "text": "A wizard arguing with airport security about his 7-foot carry-on staff",
+      "text": "Airport security took the wizard's 7-foot staff, so he tries to board with _____ instead.",
       "brand": null
     },
     {
       "id": "r1-08",
-      "text": "A woolly mammoth in a hot yoga class, regretting everything",
+      "text": "A woolly mammoth's hot yoga class goes sideways the moment the instructor brings out _____.",
       "brand": null
     },
     {
       "id": "r1-09",
-      "text": "A vampire lying to his dental hygienist about how often he flosses",
+      "text": "A vampire swears he flosses daily, but his dental hygienist just found _____.",
       "brand": null
     },
     {
       "id": "r1-10",
-      "text": "A Victorian ghost at the DMV whose license photo keeps coming out blank",
+      "text": "A ghost's DMV license photo keeps coming out blank, except for _____.",
       "brand": null
     },
     {
       "id": "r1-11",
-      "text": "A Viking longship crew assembling flat-pack furniture with one screw missing",
+      "text": "A Viking crew is assembling flat-pack furniture, and the missing piece turns out to be _____.",
       "brand": null
     },
     {
       "id": "r1-12",
-      "text": "An astronaut finding a parking ticket on the lunar rover",
+      "text": "An astronaut finds a parking ticket on the lunar rover, issued by _____.",
       "brand": null
     },
     {
       "id": "r1-13",
-      "text": "Bigfoot at a job interview insisting the blurry photo is his headshot",
+      "text": "Bigfoot's job interview is going great until his references turn out to be _____.",
       "brand": null
     },
     {
       "id": "r1-14",
-      "text": "A mermaid lifeguard on duty at a kiddie pool that is eleven inches deep",
+      "text": "A mermaid lifeguard dives into an 11-inch kiddie pool to rescue _____.",
       "brand": null
     },
     {
       "id": "r1-15",
-      "text": "The Grim Reaper next in line for the trust fall at a corporate retreat",
+      "text": "The Grim Reaper is next in line for the trust fall at a corporate retreat, until someone brings out _____.",
       "brand": null
     },
     {
       "id": "r1-16",
-      "text": "A fleet of robot vacuums holding a secret union meeting under the couch",
+      "text": "The robot vacuums under the couch just unionized, and their first demand is _____.",
       "brand": null
     },
     {
       "id": "r1-17",
-      "text": "A cowboy trying to lasso a runaway shopping cart in a grocery store parking lot",
+      "text": "A cowboy tries to lasso a runaway shopping cart and accidentally ropes _____.",
       "brand": null
     },
     {
       "id": "r1-18",
-      "text": "A court jester presenting quarterly earnings to a very unamused king",
+      "text": "A court jester presents quarterly earnings to the king using nothing but _____.",
       "brand": null
     },
     {
       "id": "r1-19",
-      "text": "A samurai at self-checkout facing an unexpected item in the bagging area",
+      "text": "A samurai at self-checkout hears 'unexpected item in bagging area.' The item: _____.",
       "brand": null
     },
     {
       "id": "r1-20",
-      "text": "A mummy slowly unraveling on a hotel gym treadmill at 6 a.m.",
+      "text": "A mummy is unraveling on a hotel treadmill at 6 a.m., and the only witness is _____.",
       "brand": null
     },
     {
       "id": "r1-21",
-      "text": "A superhero whose cape is stuck in the office revolving door",
+      "text": "A superhero's cape is stuck in the office revolving door. The rescue team: _____.",
       "brand": null
     },
     {
       "id": "r1-22",
-      "text": "A Roman gladiator coaching an under-8 soccer team from the sideline",
+      "text": "A Roman gladiator coaches an under-8 soccer team. His secret halftime weapon: _____.",
       "brand": null
     },
     {
       "id": "r1-23",
-      "text": "A great white shark in arm floaties at a toddler swim class",
+      "text": "A great white shark shows up to toddler swim class wearing arm floaties and carrying _____.",
       "brand": null
     },
     {
       "id": "r1-24",
-      "text": "The Sphinx working a hotel front desk, refusing check-in without a riddle",
+      "text": "The Sphinx runs a hotel front desk and won't check anyone in until they solve a riddle about _____.",
       "brand": null
     },
     {
       "id": "r1-25",
-      "text": "Medusa at the hair salon while the stylist very carefully avoids eye contact",
+      "text": "Medusa is at the hair salon, and the stylist tries to stay calm using _____.",
       "brand": null
     },
     {
       "id": "r1-26",
-      "text": "A kraken on a first date at a seafood restaurant, deeply uncomfortable",
+      "text": "A kraken's first date at a seafood restaurant gets worse when the waiter brings out _____.",
       "brand": null
     },
     {
       "id": "r1-27",
-      "text": "A goose officiating a lakeside wedding and going wildly off script",
+      "text": "A goose is officiating a lakeside wedding and goes off script to introduce _____.",
       "brand": null
     },
     {
       "id": "r1-28",
-      "text": "Frankenstein's monster getting fitted for a rental tux before prom",
+      "text": "Frankenstein's monster gets fitted for a rental prom tux. His date: _____.",
       "brand": null
     },
     {
       "id": "r1-29",
-      "text": "A golden retriever testifying in small claims court about a missing sandwich",
+      "text": "A golden retriever testifies in small claims court that the missing sandwich was taken by _____.",
       "brand": null
     },
     {
       "id": "r1-30",
-      "text": "A dungeon boss running mandatory onboarding for four new skeletons",
+      "text": "A dungeon boss runs onboarding for four new skeletons. Today's icebreaker: _____.",
       "brand": null
     },
     {
       "id": "r1-31",
-      "text": "A caveman discovering the free sample table at a warehouse club",
+      "text": "A caveman discovers the free sample table at a warehouse club. Today's sample: _____.",
       "brand": null
     },
     {
       "id": "r1-32",
-      "text": "Three pigeons staging a hostile takeover in a downtown boardroom",
+      "text": "Three pigeons pull off a hostile takeover of a downtown boardroom. Their new CEO: _____.",
       "brand": null
     },
     {
       "id": "r1-33",
-      "text": "A centaur in a spin class with nowhere to put the other two legs",
+      "text": "A centaur in spin class has nowhere to put his back legs, so he brought _____.",
       "brand": null
     },
     {
       "id": "r1-34",
-      "text": "A fairy godmother running a phone repair kiosk at the mall",
+      "text": "A fairy godmother runs a phone repair kiosk at the mall. Her magic fix: _____.",
       "brand": null
     },
     {
       "id": "r1-35",
-      "text": "A pizza delivery driver knocking on the door of an active volcano lair",
+      "text": "A pizza driver knocks on the door of an active volcano lair and gets tipped with _____.",
       "brand": null
     },
     {
       "id": "r1-36",
-      "text": "The Loch Ness Monster posing for a school picture day photographer",
+      "text": "The Loch Ness Monster finally sits for school picture day, and photobombing it is _____.",
       "brand": null
     },
     {
       "id": "r1-37",
-      "text": "A cruise ship captain confidently steering into a drive-thru car wash",
+      "text": "A cruise ship captain steers straight into a drive-thru car wash, guided by _____.",
       "brand": null
     },
     {
       "id": "r1-38",
-      "text": "A possum playing dead to get out of a timeshare presentation",
+      "text": "A possum plays dead to escape a timeshare pitch, but the salesman counters with _____.",
       "brand": null
     },
     {
       "id": "r1-39",
-      "text": "A beaver pitching a dam to a deeply skeptical city zoning board",
+      "text": "A beaver pitches a new dam to the city zoning board. Exhibit A: _____.",
       "brand": null
     },
     {
       "id": "r1-40",
-      "text": "A magician's rabbit filing a complaint with HR, top hat entered as evidence",
+      "text": "A magician's rabbit files a complaint with HR. The evidence: a top hat and _____.",
       "brand": null
     }
   ],
   "round2_twists": [
     {
       "id": "r2-01",
-      "text": "Someone's mom walks in right now.",
+      "text": "10 SECONDS LATER: Everything gets worse when _____ enters the room.",
       "brand": null
     },
     {
       "id": "r2-02",
-      "text": "Gravity reverses for 10 seconds.",
+      "text": "THE BOSS WALKS IN and immediately blames _____.",
       "brand": null
     },
     {
       "id": "r2-03",
-      "text": "HR arrives with a clipboard and a lanyard.",
+      "text": "PLOT TWIST: Someone just called security over _____.",
       "brand": null
     },
     {
       "id": "r2-04",
-      "text": "Explain how this is actually a legal tax write-off.",
+      "text": "SUDDENLY, MOM WALKS IN and only wants to talk about _____.",
       "brand": null
     },
     {
       "id": "r2-05",
-      "text": "A tiny bystander suddenly steals the spotlight.",
+      "text": "GRAVITY FLIPS: Everyone floats to the ceiling except _____.",
       "brand": null
     },
     {
       "id": "r2-06",
-      "text": "Solve this using only something from a gas station.",
+      "text": "BREAKING NEWS: A camera crew goes live, and the shot zooms in on _____.",
       "brand": null
     },
     {
       "id": "r2-07",
-      "text": "Pick the worst possible way to de-escalate this.",
+      "text": "ONE HOUR LATER: The cleanup crew is still pulling out _____.",
       "brand": null
     },
     {
       "id": "r2-08",
-      "text": "Respond in the most aggressively polite way imaginable.",
+      "text": "SURPRISE! This was a party all along, thrown by _____.",
       "brand": null
     },
     {
       "id": "r2-09",
-      "text": "A local news crew goes live from the scene.",
+      "text": "THE FLOOR IS LAVA. The only safe spot is on top of _____.",
       "brand": null
     },
     {
       "id": "r2-10",
-      "text": "It was a surprise party all along. For the wrong person.",
+      "text": "IT'S A MUSICAL NOW, and the big solo goes to _____.",
       "brand": null
     },
     {
       "id": "r2-11",
-      "text": "The floor is now lava. Actual lava.",
+      "text": "LIGHTS OUT: The power dies, and the only thing glowing is _____.",
       "brand": null
     },
     {
       "id": "r2-12",
-      "text": "This is now a musical. Somebody starts the big number.",
+      "text": "BUSTED: Something falls out of someone's coat. It's _____.",
       "brand": null
     },
     {
       "id": "r2-13",
-      "text": "The power goes out. Only one thing is glowing.",
+      "text": "AWKWARD: The arch-rival shows up dressed exactly like _____.",
       "brand": null
     },
     {
       "id": "r2-14",
-      "text": "The manager has been standing behind them the whole time.",
+      "text": "THE FINE PRINT KICKS IN: Everyone must now obey _____.",
       "brand": null
     },
     {
       "id": "r2-15",
-      "text": "Cut to one hour later. It got so much worse.",
+      "text": "THE JUDGES' SCORES ARE IN, and the only perfect 10 goes to _____.",
       "brand": null
     },
     {
       "id": "r2-16",
-      "text": "The getaway vehicle arrives. It's a swan pedal boat.",
+      "text": "CALL NOW: The whole scene turns into a live infomercial selling _____.",
       "brand": null
     },
     {
       "id": "r2-17",
-      "text": "A toddler has been in charge this entire time.",
+      "text": "THE GETAWAY: The escape vehicle turns out to be _____.",
       "brand": null
     },
     {
       "id": "r2-18",
-      "text": "Whatever they were hiding falls out of their coat.",
+      "text": "MEANWHILE: A tiny bystander steals the spotlight by unveiling _____.",
       "brand": null
     },
     {
       "id": "r2-19",
-      "text": "Their biggest rival shows up in the exact same outfit.",
+      "text": "BACKUP ARRIVES: It's _____, and they are not helping.",
       "brand": null
     },
     {
       "id": "r2-20",
-      "text": "Everything shrinks three sizes. Nobody acknowledges it.",
+      "text": "THE AUTHORITIES SHOW UP and arrest _____ instead.",
       "brand": null
     },
     {
       "id": "r2-21",
-      "text": "It starts raining indoors. Only indoors.",
+      "text": "IT STARTS RAINING INDOORS, and the only umbrella is _____.",
       "brand": null
     },
     {
       "id": "r2-22",
-      "text": "The fine print finally kicks in.",
+      "text": "THE MANAGER has been standing behind them the whole time, holding _____.",
       "brand": null
     },
     {
       "id": "r2-23",
-      "text": "A panel of judges holds up scorecards. The scores are brutal.",
+      "text": "A MARCHING BAND cuts through the scene, led by _____.",
       "brand": null
     },
     {
       "id": "r2-24",
-      "text": "The whole thing is now a live infomercial. Call now.",
+      "text": "THE TRUTH COMES OUT: The real mastermind all along was _____.",
       "brand": null
     },
     {
       "id": "r2-25",
-      "text": "A marching band cuts through. Nobody ordered a marching band.",
+      "text": "FINAL STRAW: Everyone in the room turns and points at _____.",
       "brand": null
     }
   ],
@@ -854,7 +855,7 @@
       },
       {
         "id": "w-esc-09",
-        "text": "Bees. So many bees.",
+        "text": "So many bees",
         "brand": null
       },
       {

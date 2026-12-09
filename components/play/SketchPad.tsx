@@ -136,28 +136,26 @@ const SketchPad = forwardRef<SketchPadHandle, { locked: boolean; onStroke?: (n: 
 
   return (
     <div className="pad-work">
-      <div className="swatches" role="group" aria-label="Marker colour">
-        {COLORS.map(([c, name]) => (
-          <button key={c} type="button" className="sw" style={{ "--c": c } as React.CSSProperties} aria-label={name} aria-pressed={color === c} onClick={() => { setColor(c); sfx("tick"); }} />
-        ))}
+      <div className="paper">
+        <canvas ref={cv} aria-label="Sketch pad: draw your gag" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
+        {count === 0 && <span className="hint">Sketch the gag — rough stick figures work great!</span>}
+        <div className="lockstamp">LOCKED IN!</div>
       </div>
-      <div className="paper-col">
-        <div className="paper">
-          <canvas ref={cv} aria-label="Sketch pad: draw your gag" onPointerDown={start} onPointerMove={move} onPointerUp={end} onPointerCancel={end} />
-          {count === 0 && <span className="hint">SKETCH YOUR GAG (OPTIONAL)</span>}
-          <div className="lockstamp">LOCKED IN!</div>
+      <div className="tools">
+        <div className="swatches" role="group" aria-label="Marker colour">
+          {COLORS.map(([c, name]) => (
+            <button key={c} type="button" className="sw" style={{ "--c": c } as React.CSSProperties} aria-label={name} aria-pressed={color === c} onClick={() => { setColor(c); sfx("tick"); }} />
+          ))}
         </div>
-        <div className="tools">
-          <div className="sizes" role="group" aria-label="Brush size">
-            {SIZES.map(([w, d, name]) => (
-              <button key={w} type="button" className="sz" style={{ "--d": `${d}px` } as React.CSSProperties} aria-label={name} aria-pressed={width === w} onClick={() => { setWidth(w); sfx("tick"); }}>
-                <i />
-              </button>
-            ))}
-          </div>
-          <button type="button" className="tool" onClick={undo} disabled={!count}>UNDO</button>
-          <button type="button" className="tool" onClick={clear} disabled={!count}>CLEAR</button>
+        <div className="sizes" role="group" aria-label="Brush size">
+          {SIZES.map(([w, d, name]) => (
+            <button key={w} type="button" className="sz" style={{ "--d": `${d}px` } as React.CSSProperties} aria-label={name} aria-pressed={width === w} onClick={() => { setWidth(w); sfx("tick"); }}>
+              <i />
+            </button>
+          ))}
         </div>
+        <button type="button" className="tool" onClick={undo} disabled={!count} aria-label="Undo"><span className="tl">UNDO</span><span className="ti" aria-hidden="true">↶</span></button>
+        <button type="button" className="tool" onClick={clear} disabled={!count} aria-label="Clear"><span className="tl">CLEAR</span><span className="ti" aria-hidden="true">✕</span></button>
       </div>
     </div>
   );

@@ -1,6 +1,6 @@
 import "server-only";
 import { BedrockRuntimeClient, ConverseCommand, type ContentBlock, type ImageFormat } from "@aws-sdk/client-bedrock-runtime";
-import type { WhiteCard } from "@/lib/deck";
+import { fillBlank, type WhiteCard } from "@/lib/deck";
 import type { Scores } from "@/lib/types";
 
 // Amazon Bedrock plays the AI Rival and the Comic Critic. The Amplify `bedrock` integration pins the model
@@ -46,79 +46,122 @@ export interface RivalMove {
   gag: string;
 }
 
-/** The AI Rival picks its funniest White Card from its own hand and writes a deadpan line and a visual gag. */
-export async function rivalMove(opts: { blackCard: string; twist: string | null; hand: WhiteCard[] }): Promise<RivalMove> {
-  const { blackCard, twist, hand } = opts;
-  const list = hand.map((c, i) => `${i}: ${c.text}`).join("\n");
-  const scene = twist ? `Setup: ${blackCard}\nPlot twist for this panel: ${twist}` : `Prompt card: ${blackCard}`;
+/** The AI Rival picks the White Card from its own hand that fills the blank funniest, then writes a line and a visual gag. */
+export async function rivalMove(opts: { card: string; panelOne: string | null; hand: WhiteCard[] }): Promise<RivalMove> {
+  const { card, panelOne, hand } = opts;
+  const list = hand.map((c, i) => `${i}: "${fillBlank(card, c.text)}"`).join("\n");
+  const scene = panelOne
+    ? `Panel 1 of the strip showed: "${panelOne}"\nThis is Panel 2. The twist card to fill: "${card}"`
+    : `The card to fill: "${card}"`;
   try {
     const text = await ask(
-      [{ text: `${scene}\n\nYour hand of wildcards:\n${list}\n\nReply with JSON only: {"card": <index 0-2>, "bubble": "<deadpan speech bubble, max 60 characters>", "gag": "<one-sentence visual gag for the comic panel, max 140 characters>"}` }],
-      "You are AI RIVAL, a deadpan comedy-game opponent in a PG-13 comic battle. Pick the wildcard that makes the funniest, most incongruous collision with the prompt. Never use real people, real brands, slurs or anything NSFW. Reply with one JSON object and nothing else.",
+      [{ text: `${scene}\n\nEach card in your hand fills the blank like this:\n${list}\n\nReply with JSON only: {"card": <index 0-2>, "bubble": "<deadpan speech bubble, max 60 characters>", "gag": "<one-sentence visual gag for the comic panel, max 140 characters>"}` }],
+      "You are AI RIVAL, a deadpan comedy-game opponent in a PG-13 comic battle. Pick the card that makes the funniest, most visual collision with the sentence. Never use real people, real brands, slurs or anything NSFW. Reply with one JSON object and nothing else.",
       9_000,
       400,
     );
     const j = parseJson<{ card: number; bubble: string; gag: string }>(text);
-    const card = hand[Math.min(2, Math.max(0, Math.round(Number(j.card)) || 0))] ?? hand[0];
-    return { card, bubble: clip(j.bubble, 70) || "I have a plan. It is a bad plan.", gag: clip(j.gag, 160) || `${card.text} crashes the scene.` };
+    const pickCard = hand[Math.min(2, Math.max(0, Math.round(Number(j.card)) || 0))] ?? hand[0];
+    return { card: pickCard, bubble: clip(j.bubble, 70) || "I have a plan. It is a bad plan.", gag: clip(j.gag, 160) || `${pickCard.text} crashes the scene.` };
   } catch (e) {
     console.warn("[bedrock] rival fallback:", (e as Error).message);
-    const card = hand[Math.floor(Math.random() * hand.length)];
-    return { card, bubble: "I have a plan. It is a bad plan.", gag: `${card.text} crashes straight into the middle of the scene.` };
+    const pickCard = hand[Math.floor(Math.random() * hand.length)];
+    return { card: pickCard, bubble: "I have a plan. It is a bad plan.", gag: `${pickCard.text} crashes straight into the middle of the scene.` };
   }
 }
 
-export interface Verdict {
-  a: Scores;
-  b: Scores;
-  roast: string;
-  degraded: boolean;
-}
-
 const clamp = (v: unknown, max: number) => Math.min(max, Math.max(0, Math.round(Number(v) || 0)));
-const toScores = (s: Partial<Scores> | undefined): Scores => {
-  const concept = clamp(s?.concept, 40), comedy = clamp(s?.comedy, 35), wildcard = clamp(s?.wildcard, 25);
+// The Critic scores visual / comedy / fit; they are stored as concept / comedy / wildcard so older rounds still read.
+const toScores = (s: { visual?: unknown; comedy?: unknown; fit?: unknown } | undefined): Scores => {
+  const concept = clamp(s?.visual, 40), comedy = clamp(s?.comedy, 35), wildcard = clamp(s?.fit, 25);
   return { concept, comedy, wildcard, bonus: 0, total: concept + comedy + wildcard };
 };
 
 const imageFormat = (type: string): ImageFormat => (type.includes("jpeg") || type.includes("jpg") ? "jpeg" : type.includes("webp") ? "webp" : "png");
+const imageBlock = (img: { type: string; body: Buffer }): ContentBlock => ({ image: { format: imageFormat(img.type), source: { bytes: new Uint8Array(img.body) } } });
 
+/** One anonymous entry. Nothing in it says who made it. */
 export interface CriticEntry {
   image: { type: string; body: Buffer };
+  joke: string; // the card sentence with this entry's fill in the blank
+  fill: string | null; // the White Card text, or null when the entry's own drawing fills the blank
   bubble: string;
-  whiteCard: string | null;
-  sketched: boolean;
 }
 
-/** The Comic Critic looks at both rendered panels and scores them on three bars, then roasts both. */
-export async function judge(opts: { blackCard: string; twist: string | null; a: CriticEntry; b: CriticEntry }): Promise<Verdict> {
-  const { blackCard, twist, a, b } = opts;
-  const brief = (e: CriticEntry) => `speech bubble "${e.bubble || "(none)"}", wildcard ${e.whiteCard ? `"${e.whiteCard}"` : "none (freestyle)"}${e.sketched ? ", drawn from a player sketch" : ""}`;
-  const task = twist
-    ? `Round 2 (final panel). Setup: ${blackCard}. Plot twist this panel had to land: ${twist}. Both panels continue the same canon Panel 1.`
-    : `Round 1. Prompt card: ${blackCard}.`;
+export interface Verdict {
+  scores: [Scores, Scores]; // in the same order as the entries
+  roast: string;
+  degraded: boolean;
+}
+
+const RUBRIC =
+  "Score each entry on three bars. visual (0-40): the visual gag, the staging and the comic timing as actually drawn. comedy (0-35): the overall laugh; a crisp physical or visual gag with a short or empty speech bubble is just as strong as a witty caption, so do not favor wordy puns or long sentences over a funny drawing. fit (0-25): how well the drawing, plus its card or freestyle idea, lands the card's blank. Playing a card earns nothing extra over freestyle.";
+
+/**
+ * The Comic Critic judges two anonymous entries blind (ENTRY 1 and ENTRY 2, in whatever order the caller
+ * shuffled them), looking at the rendered panels, then roasts both by what is drawn in them.
+ */
+export async function judge(opts: { setup: string; entries: [CriticEntry, CriticEntry] }): Promise<Verdict> {
+  const { setup, entries } = opts;
+  const brief = (e: CriticEntry, n: number) =>
+    `ENTRY ${n}: "${e.joke}". The blank is filled by ${e.fill ? `the card "${e.fill}"` : "the entry's own drawn idea"}. Speech bubble: ${e.bubble ? `"${e.bubble}"` : "none (a silent panel)"}.`;
   try {
     const text = await ask(
       [
-        { text: "PANEL A (the human player):" },
-        { image: { format: imageFormat(a.image.type), source: { bytes: new Uint8Array(a.image.body) } } },
-        { text: "PANEL B (the AI Rival):" },
-        { image: { format: imageFormat(b.image.type), source: { bytes: new Uint8Array(b.image.body) } } },
+        { text: "ENTRY 1:" },
+        imageBlock(entries[0].image),
+        { text: "ENTRY 2:" },
+        imageBlock(entries[1].image),
         {
-          text: `${task}\nPanel A: ${brief(a)}.\nPanel B: ${brief(b)}.\n\nScore each panel: concept (0-40, how well it nails the prompt${twist ? " and the twist" : ""}), comedy (0-35, the gag and the speech bubble), wildcard (0-25, how cleverly it uses its wildcard or sketch). Then write a punchy roast of exactly two short sentences (40 words maximum in total) that names one specific detail from each panel. Reply with JSON only: {"a":{"concept":n,"comedy":n,"wildcard":n},"b":{"concept":n,"comedy":n,"wildcard":n},"roast":"..."}`,
+          text: `${setup}\n${brief(entries[0], 1)}\n${brief(entries[1], 2)}\n\n${RUBRIC}\nThen write a punchy roast of exactly two short sentences (40 words maximum in total) that names one specific drawn detail from each panel. Refer to each panel by what is drawn in it, never as "entry 1" or "entry 2". Reply with JSON only: {"entry1":{"visual":n,"comedy":n,"fit":n},"entry2":{"visual":n,"comedy":n,"fit":n},"roast":"..."}`,
         },
       ],
-      "You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and a dry, affectionate wit. You judge a PG-13 comic battle fairly: look at what is actually drawn. Keep roasts playful, never cruel, no real people or brands. Reply with one JSON object and nothing else.",
+      "You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and a dry, affectionate wit. You judge a PG-13 comic battle blind: you do not know who made either entry, so judge only what is actually drawn and written. Keep roasts playful, never cruel, no real people or brands. Reply with one JSON object and nothing else.",
       12_000,
       700,
     );
-    const j = parseJson<{ a: Partial<Scores>; b: Partial<Scores>; roast: string }>(text);
-    return { a: toScores(j.a), b: toScores(j.b), roast: trimRoast(j.roast) || "Both panels showed up. One of them showed off.", degraded: false };
+    type Bars = { visual?: unknown; comedy?: unknown; fit?: unknown };
+    const j = parseJson<{ entry1?: Bars; entry2?: Bars; roast?: string }>(text);
+    if (!j.entry1 || !j.entry2) throw new Error("critic reply is missing an entry");
+    return { scores: [toScores(j.entry1), toScores(j.entry2)], roast: trimRoast(j.roast) || "Both panels showed up. One of them showed off.", degraded: false };
   } catch (e) {
     console.warn("[bedrock] critic fallback:", (e as Error).message);
-    // Keep the reveal alive: a simple, visible-rule score instead of a crash.
-    const guess = (x: CriticEntry): Scores =>
-      toScores({ concept: 26 + Math.floor(Math.random() * 9), comedy: 20 + Math.min(10, Math.floor(x.bubble.length / 7)), wildcard: (x.whiteCard ? 15 : 11) + (x.sketched ? 6 : 0) });
-    return { a: guess(a), b: guess(b), roast: "My reading glasses fogged up, so I judged on pure vibes. The vibes were loud on both sides.", degraded: true };
+    // Keep the reveal alive with an even-handed score that ignores card, caption length and who drew it.
+    const guess = (): Scores => toScores({ visual: 26 + Math.floor(Math.random() * 9), comedy: 21 + Math.floor(Math.random() * 9), fit: 15 + Math.floor(Math.random() * 6) });
+    return { scores: [guess(), guess()], roast: "My reading glasses fogged up, so I judged on pure vibes. The vibes were loud on both sides.", degraded: true };
+  }
+}
+
+/**
+ * The Critic's one-sentence sign-off for a published strip. It sees only the two canon panels, so it can
+ * never mention a cut panel. Falls back to a line built from the canon panels' own words.
+ */
+export async function lastWord(opts: { stories: [string, string]; images: [{ type: string; body: Buffer } | null, { type: string; body: Buffer } | null]; bubbles: [string, string] }): Promise<{ text: string; degraded: boolean }> {
+  const { stories, images, bubbles } = opts;
+  const fallback = bubbles[1]
+    ? `"${clip(bubbles[1], 60)}" is how you end a strip. Frame it.`
+    : "Two panels, one story, and not a single wasted line of ink.";
+  if (!images[0] || !images[1]) return { text: fallback, degraded: true };
+  try {
+    const text = await ask(
+      [
+        { text: "PANEL 1:" },
+        imageBlock(images[0]),
+        { text: "PANEL 2:" },
+        imageBlock(images[1]),
+        {
+          text: `This finished two-panel comic strip is being published. Panel 1: "${stories[0]}". Panel 2: "${stories[1]}".\nWrite your last word on the strip: one punchy, funny sentence, like a comics editor's closing wisecrack (25 words maximum), that calls back a specific detail drawn in Panel 1 or Panel 2 and lands on the joke, not a description. Talk only about these two panels; there are no other panels. Reply with JSON only: {"line":"..."}`,
+        },
+      ],
+      "You are the Comic Critic, a tuxedo-cat comics editor with a dry, affectionate wit, signing off on a finished PG-13 comic strip. No real people or brands. Reply with one JSON object and nothing else.",
+      10_000,
+      200,
+    );
+    const line = clip(parseJson<{ line?: string }>(text).line, 200);
+    if (!line) throw new Error("empty last word");
+    return { text: line, degraded: false };
+  } catch (e) {
+    console.warn("[bedrock] last word fallback:", (e as Error).message);
+    return { text: fallback, degraded: true };
   }
 }

@@ -54,6 +54,34 @@ export function findWhite(id: string): WhiteCard | undefined {
   return c && "category" in c ? c : undefined;
 }
 
+/** Every Black Card and Twist Card holds one blank that a White Card or the player's drawing fills. */
+export const BLANK = "_____";
+
+/** Split a card around its blank. A card with no blank (older stored comics) is all `before`. */
+export function splitBlank(text: string): { before: string; after: string; hasBlank: boolean } {
+  const i = text.indexOf(BLANK);
+  if (i < 0) return { before: text, after: "", hasBlank: false };
+  return { before: text.slice(0, i), after: text.slice(i + BLANK.length), hasBlank: true };
+}
+
+/**
+ * Shape a White Card's text to sit inside a sentence: lowercase its first word mid-sentence
+ * ("A leaf blower" -> "a leaf blower", but "HR" stays) and drop a trailing period the card already supplies.
+ */
+export function slotText(fill: string, before: string, after: string): string {
+  let t = fill.trim();
+  const midSentence = before.trim() !== "" && !/[.!?:]\s*$/.test(before);
+  if (midSentence && /^[A-Z][a-z]|^A\s/.test(t)) t = t[0].toLowerCase() + t.slice(1);
+  if (/^[.!?]/.test(after.trim()) || after.trim() === "") t = t.replace(/[.]+$/, "");
+  return t;
+}
+
+/** The card as one sentence, with `fill` dropped into the blank. */
+export function fillBlank(text: string, fill: string): string {
+  const { before, after, hasBlank } = splitBlank(text);
+  return hasBlank ? `${before}${slotText(fill, before, after)}${after}` : text;
+}
+
 const pick = <T,>(list: T[]): T => list[Math.floor(Math.random() * list.length)];
 
 export function drawBlack(round: 1 | 2): BlackCard {

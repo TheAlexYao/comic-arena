@@ -1,10 +1,10 @@
 // Shapes shared by the match API, the play screen and the shareable comic page.
 
 export interface Scores {
-  concept: number; // Concept / Twist, out of 40
-  comedy: number; // Comedy, out of 35
-  wildcard: number; // Wildcard / Sketch, out of 25
-  bonus: number; // +5 when a White Wildcard was played
+  concept: number; // Visual gag: the drawn joke, staging and comic timing, out of 40
+  comedy: number; // Comedy: the overall laugh (a silent visual gag counts as much as a caption), out of 35
+  wildcard: number; // Fit: how well the drawing plus its card or freestyle idea lands the blank, out of 25
+  bonus: number; // always 0 now; older stored rounds gave +5 for playing a White Card
   total: number; // concept + comedy + wildcard + bonus, before any round multiplier
 }
 
@@ -31,6 +31,7 @@ export interface RoundResult {
   canonImageUrl: string | null; // Round 2 only: the Canon Panel 1 it built on
   timings: Record<string, number>;
   degraded: string[]; // services that fell back (for example "critic")
+  blindOrder?: "ab" | "ba"; // the order the Critic saw the panels in, as anonymous ENTRY 1 and ENTRY 2
 }
 
 export interface ComicRecord {
@@ -41,6 +42,7 @@ export interface ComicRecord {
   canon: PanelResult[]; // panel 1, panel 2
   cut: PanelResult[]; // the two panels that lost
   roasts: string[];
+  lastWord?: string; // the Critic's sign-off on the two published canon panels only
   finalScore: { you: number; rival: number };
   champion: "you" | "rival" | "tie";
 }

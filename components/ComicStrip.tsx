@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { music, sfx, typeOut, type TypeJob } from "@/lib/client/audio";
+import { fillBlank } from "@/lib/deck";
 import type { ComicRecord, PanelResult } from "@/lib/types";
+import BlankText from "./BlankText";
 import SoundControls from "./SoundControls";
 import "./comic.css";
 
@@ -121,7 +123,7 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
       g.font = `600 22px ui-sans-serif, system-ui, sans-serif`;
       g.fillStyle = "rgba(255,253,245,.75)";
       g.textAlign = "right";
-      g.fillText(comic.twistCard ? `Plot twist: ${comic.twistCard}` : comic.blackCard, c.width - G, fy);
+      g.fillText(fillBlank(comic.twistCard || comic.blackCard, comic.canon[comic.twistCard ? 1 : 0].whiteCard ?? "their own drawing"), c.width - G, fy);
       const a = document.createElement("a");
       a.download = `comic-arena-${comic.id.slice(0, 8)}.png`;
       a.href = c.toDataURL("image/png");
@@ -148,7 +150,10 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
           <span className="score"><b>YOU {you}</b><i>RIVAL {rival}</i></span>
         </header>
 
-        <p className="cards"><span className="k">BLACK CARD</span> {comic.blackCard} <span className="k pink">PLOT TWIST</span> {comic.twistCard}</p>
+        <p className="cards">
+          <span className="k">PANEL 1</span> <BlankText text={comic.blackCard} fill={comic.canon[0].whiteCard} drawingLabel="THE DRAWING" />{" "}
+          <span className="k pink">PANEL 2</span> <BlankText text={comic.twistCard} fill={comic.canon[1].whiteCard} drawingLabel="THE DRAWING" />
+        </p>
 
         <div className={`page${playing >= 0 ? " playing" : ""}`}>
           {comic.canon.map((p, i) => <Panel key={i} p={p} n={i + 1} on={playing === i} />)}
@@ -157,7 +162,7 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
         <div className="now" aria-live="polite">
           <span className={`eq${playing >= 0 ? " on" : ""}`} aria-hidden="true"><i /><i /><i /></span>
           <b className="who">{line ? `PANEL ${playing + 1} · ${line.who}` : "THE CRITIC'S LAST WORD"}</b>
-          <span className="txt">{line ? `“${typed}”` : comic.roasts[1]}</span>
+          <span className="txt">{line ? `“${typed}”` : (comic.lastWord ?? "Two panels, one story, and not a single wasted line of ink.")}</span>
         </div>
 
         <div className="row">
@@ -177,6 +182,7 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
               {comic.cut.map((p, i) => <Panel key={i} p={p} n={i + 1} cut />)}
             </div>
             <p className="roast">Round 1 roast: {comic.roasts[0]}</p>
+            {comic.roasts[1] && <p className="roast">Round 2 roast: {comic.roasts[1]}</p>}
           </section>
         )}
         <SoundControls />

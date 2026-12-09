@@ -27,7 +27,7 @@ interface Props {
 function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] {
   return [
     bubble ? `"${bubble}"? Bold opening. The Rival is already sweating ink.` : "A silent panel. Mysterious. Possibly a cry for help.",
-    card ? `${card}? In this economy? I respect it.` : "Freestyle, no wildcard. Brave. Possibly reckless.",
+    card ? `${card}? In this economy? I respect it.` : "Freestyle. Your drawing fills the blank. Brave, possibly reckless.",
     round === 2 ? "Plot twist incoming. Continuity department, brace yourselves!" : "Inking the outlines. Somebody hold my beret.",
     "Lettering the speech bubbles. Spellcheck is on. Allegedly.",
   ];
@@ -62,9 +62,9 @@ function Side({ p, cls, plateLabel, back, flipped, line, speaking, scoring, mult
 
   const bars: [string, number, number][] = p
     ? [
-        ["CONCEPT/TWIST", p.scores.concept, 40],
+        ["VISUAL GAG", p.scores.concept, 40],
         ["COMEDY", p.scores.comedy, 35],
-        ["WILDCARD/SKETCH", p.scores.wildcard, 25],
+        ["FIT", p.scores.wildcard, 25],
       ]
     : [];
 
@@ -100,7 +100,7 @@ function Side({ p, cls, plateLabel, back, flipped, line, speaking, scoring, mult
         ))}
         {p && (
           <div className="extras">
-            {p.whiteCard ? <span className="chip-pts">+5 WILDCARD · {p.whiteCard}</span> : <span className="chip-pts off">FREESTYLE · NO BONUS</span>}
+            {p.whiteCard ? <span className="chip-pts">CARD · {p.whiteCard}</span> : <span className="chip-pts">FREESTYLE · OWN DRAWING</span>}
             {mult !== 1 && <span className="chip-x">×{mult} TWIST</span>}
           </div>
         )}

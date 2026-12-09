@@ -7,6 +7,7 @@ import { dealHand, drawBlack, type BlackCard, type WhiteCard as Card } from "@/l
 import { music, sfx } from "@/lib/client/audio";
 import { BADGE } from "@/lib/client/shapes";
 import type { RoundResult } from "@/lib/types";
+import BlankText from "../BlankText";
 import SoundControls from "../SoundControls";
 import SketchPad, { type SketchPadHandle } from "./SketchPad";
 import Slam from "./Slam";
@@ -14,8 +15,9 @@ import Stage from "./Stage";
 import WhiteCard from "./WhiteCard";
 import "./play.css";
 
-type Phase = "slam" | "draw" | "stage" | "twist";
-const SPRINT = 45;
+// slam -> pick (Step 1, clock paused) -> draw (Step 2, 60-second clock) -> stage; Round 2 opens with the twist slam.
+type Phase = "slam" | "pick" | "draw" | "stage" | "twist";
+const SPRINT = 60;
 const REACT = ["Bold line. Bolder choice.", "That is either a pigeon or a lawsuit.", "Keep going, the clock loves drama.", "I have seen worse. On purpose."];
 
 const newMatchId = () => (crypto.randomUUID?.() ?? `${Date.now()}-${Math.random()}`).replace(/[^a-z0-9-]/gi, "").toLowerCase().slice(0, 36);
@@ -43,7 +45,7 @@ export default function Game() {
   const [bubble, setBubble] = useState("");
   const [left, setLeft] = useState(SPRINT);
   const [locked, setLocked] = useState(false);
-  const [quip, setQuip] = useState("Ooh, a blank page. My favourite kind of threat.");
+  const [quip, setQuip] = useState({ text: "Fill the blank. Pick a card, or draw your own answer.", n: 0 });
   const [results, setResults] = useState<RoundResult[]>([]);
   const [current, setCurrent] = useState<RoundResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -51,7 +53,6 @@ export default function Game() {
   const [publishing, setPublishing] = useState(false);
   const pad = useRef<SketchPadHandle>(null);
   const [sent, setSent] = useState<Payload | null>(null);
-  const quipEl = useRef<HTMLSpanElement>(null);
   const advanced = useRef(false);
   const usedIds = useRef<string[]>([]);
 
@@ -59,19 +60,29 @@ export default function Game() {
     music.use("sketch");
   }, []);
 
-  const pop = (t: string) => {
-    setQuip(t);
-    const el = quipEl.current;
-    if (el) { el.removeAttribute("data-anim"); void el.offsetWidth; el.setAttribute("data-anim", "pop"); }
-  };
+  const pop = (text: string) => setQuip((q) => ({ text, n: q.n + 1 }));
 
-  const toDraw = useCallback(() => {
+  // The slam ends on Step 1. The clock waits until the player chooses what to draw.
+  const toPick = useCallback(() => {
     if (advanced.current) return;
     advanced.current = true;
     setLeft(SPRINT);
     setLocked(false);
-    setPhase("draw");
+    setPhase("pick");
   }, []);
+
+  const startDraw = (freestyle: boolean) => {
+    sfx(freestyle ? "whoosh" : "select");
+    if (freestyle) setPicked(null);
+    pop(freestyle ? "Freestyle! Your drawing fills the blank. Clock is running." : "Card's in. Now make it funny. Clock is running.");
+    setPhase("draw");
+  };
+
+  const backToCards = () => {
+    sfx("flip");
+    pop("Second thoughts? The clock waits while you shop.");
+    setPhase("pick");
+  };
 
   const send = useCallback(async (body: Payload) => {
     setError(null);
@@ -114,7 +125,7 @@ export default function Game() {
     [locked, matchId, round, black.id, twist, picked, hand, bubble, send],
   );
 
-  // The 45-second sprint clock; at zero it locks in whatever is on the pad.
+  // The 60-second sprint clock runs only on Step 2; at zero it locks in whatever is on the pad.
   const lockRef = useRef(lockIn);
   useEffect(() => {
     lockRef.current = lockIn;
@@ -151,7 +162,7 @@ export default function Game() {
       setDoodle(null);
       setCurrent(null);
       advanced.current = false;
-      setQuip("Same characters, new chaos. Build on Panel 1.");
+      setQuip((q) => ({ text: "Same characters, new chaos. Fill the twist.", n: q.n + 1 }));
       setPhase("twist");
       return;
     }
@@ -172,10 +183,22 @@ export default function Game() {
   const rival = all.reduce((s, r) => s + Math.round(r.b.scores.total * r.multiplier), 0);
   const canon = results[0] ? results[0][results[0].winner] : null;
   const pickedCard = hand.find((c) => c.id === picked) ?? null;
+  const cardText = round === 1 ? black.text : (twist?.text ?? "");
   const clockCls = left <= 10 ? " panic" : left <= 15 ? " warn" : "";
+  const building = phase === "slam" || phase === "twist" || phase === "pick" || phase === "draw";
+  const label = phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : phase === "draw" ? "DRAW IT!" : round === 2 ? "PLOT TWIST" : "PICK YOUR PLAY";
+  const critic = (
+    <div className="critic">
+      <span className="badge"><i /><b>!?</b></span>
+      <span className="say" key={quip.n} data-anim={quip.n ? "pop" : undefined}>{quip.text}</span>
+    </div>
+  );
+  const canonImg = (cls: string) =>
+    // eslint-disable-next-line @next/next/no-img-element
+    canon && <img className={cls} src={canon.imageUrl} alt={`Canon Panel 1${canon.bubble ? `: "${canon.bubble}"` : ""}`} />;
 
   return (
-    <main className="play" style={{ "--cd-badge": BADGE } as React.CSSProperties}>
+    <main className={`play on-${phase}`} style={{ "--cd-badge": BADGE } as React.CSSProperties}>
       <div className="rays" aria-hidden="true" />
       <div className="dots" aria-hidden="true" />
       <header className="bar">
@@ -184,79 +207,100 @@ export default function Game() {
           <img src="/assets/brand/logo-comic-arena.png" alt="" />
         </Link>
         <span className="round">ROUND {round}/2</span>
-        <span className="phase inked">{phase === "stage" ? (current ? "SHOWTIME!" : "INK DRYING") : round === 2 ? "PLOT TWIST" : "DRAW IT!"}</span>
+        <span className="phase inked">{label}</span>
         <span className="score" aria-label={`Score: you ${you}, rival ${rival}`}><b>YOU {you}</b><i>RIVAL {rival}</i></span>
         {phase === "draw" && (
           <span className={`clock${clockCls}`} role="timer" aria-label={`${Math.ceil(left)} seconds left`}>
-            <span className="t">0:{String(Math.ceil(left)).padStart(2, "0")}</span>
+            <span className="t">{Math.floor(Math.ceil(left) / 60)}:{String(Math.ceil(left) % 60).padStart(2, "0")}</span>
             <i className="pie" style={{ "--p": ((left / SPRINT) * 100).toFixed(2) } as React.CSSProperties} />
           </span>
         )}
         <SoundControls />
+        <SoundControls compact />
       </header>
 
-      {phase === "slam" && <Slam kind="black" text={black.text} onDone={toDraw} />}
-      {phase === "twist" && twist && <Slam kind="twist" text={twist.text} onDone={toDraw} />}
+      {phase === "slam" && <Slam kind="black" text={black.text} onDone={toPick} />}
+      {phase === "twist" && twist && <Slam kind="twist" text={twist.text} onDone={toPick} />}
 
-      {(phase === "draw" || phase === "slam" || phase === "twist") && (
-        <div className={`workspace${locked ? " is-locked" : ""}`}>
-          <section className="ref">
-            {round === 1 ? (
-              <div className="bcard pinned">
-                <span className="k">ISSUE #01 · ROUND 1 · BLACK CARD</span>
-                <p>{black.text}</p>
-              </div>
-            ) : (
-              <>
-                <div className="tab"><b>CANON</b> · PANEL 1</div>
-                <div className="art">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  {canon && <img src={canon.imageUrl} alt={`Canon Panel 1${canon.bubble ? `: "${canon.bubble}"` : ""}`} />}
-                </div>
-                <div className="twistcard">
-                  <span className="k">PLOT TWIST · 1.5X</span>
-                  <p>{twist?.text}</p>
-                </div>
-              </>
+      {building && (
+        <section className="step pick" hidden={phase === "draw"} aria-label="Step 1: pick your play">
+          <div className={`prompt-area r${round}`}>
+            {round === 2 && canon && (
+              <figure className="canon-thumb">
+                {canonImg("")}
+                <figcaption><b>CANON</b> · PANEL 1</figcaption>
+              </figure>
             )}
-            <div className="critic">
-              <span className="badge"><i /><b>!?</b></span>
-              <span className="say" ref={quipEl}>{quip}</span>
+            <div className={round === 1 ? "bcard" : "twistcard"}>
+              <span className="k">{round === 1 ? "ISSUE #01 · ROUND 1 · BLACK CARD" : "ISSUE #02 · PLOT TWIST · 1.5X"}</span>
+              <p><BlankText text={cardText} fill={pickedCard ? pickedCard.text : undefined} /></p>
             </div>
-            <div className="rival">
-              <i className="dot" />
-              <div><b>AI RIVAL</b><span>is picking a wildcard and sketching something loud</span></div>
+          </div>
+          {critic}
+          <div className="hand" role="group" aria-label="Your White Cards: tap one to slot it into the blank">
+            <div className="hand-label">
+              <b>STEP 1 · PICK YOUR PLAY</b>
+              <span>{pickedCard ? "Slotted in. Tap it again to put it back." : "Tap a card to fill the blank. The clock starts when you draw."}</span>
             </div>
-          </section>
+            <div className="cards">
+              {hand.map((c, i) => (
+                <WhiteCard key={c.id} card={c} issue={(round - 1) * 3 + i + 1} active={picked === c.id} disabled={phase !== "pick"} onToggle={() => setPicked((p) => (p === c.id ? null : c.id))} />
+              ))}
+            </div>
+          </div>
+          <div className="pick-actions">
+            <button type="button" className="slabbtn dark freestyle" onClick={() => startDraw(true)} disabled={phase !== "pick"}>FREESTYLE · DRAW ANYTHING</button>
+            <button type="button" className={`gold go${pickedCard ? " ready" : ""}`} onClick={() => startDraw(false)} disabled={!pickedCard || phase !== "pick"}>DRAW THIS →</button>
+          </div>
+        </section>
+      )}
 
-          <section className="padcol">
-            <div className="pad">
-              <div className="rings" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
-              <div className="sheet">
-                <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} />
-                <div className="words">
-                  <label className="field bubble">
-                    <span>SPEECH BUBBLE</span>
-                    <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="What does your hero yell?" onChange={(e) => setBubble(e.target.value)} />
-                    <em>{bubble.length}/70</em>
-                  </label>
-                  <button type="button" className="gold lock" onClick={() => lockIn(true)} disabled={locked || phase !== "draw"}>LOCK IN!</button>
+      {building && (
+        <section className={`step draw${locked ? " is-locked" : ""}`} hidden={phase !== "draw"} aria-label="Step 2: draw and caption">
+          <div className="strip">
+            {round === 2 && canonImg("mini")}
+            <p className="joke">
+              <span className="k">{pickedCard ? "DRAW THIS:" : "FILL THE BLANK WITH YOUR DRAWING!"}</span>{" "}
+              <BlankText text={cardText} fill={pickedCard ? pickedCard.text : null} />
+            </p>
+            <button type="button" className="back" onClick={backToCards} disabled={locked}>← CARDS</button>
+          </div>
+          <div className="draw-grid">
+            <aside className="ref">
+              {round === 2 && canon ? (
+                <>
+                  <div className="tab"><b>CANON</b> · PANEL 1</div>
+                  <div className="art">{canonImg("")}</div>
+                </>
+              ) : pickedCard ? (
+                <div className="inplay"><WhiteCard card={pickedCard} issue={(round - 1) * 3 + hand.indexOf(pickedCard) + 1} active disabled onToggle={() => {}} /></div>
+              ) : (
+                <div className="freestyle-badge"><b>FREESTYLE</b><span>Your own drawing fills the blank.</span></div>
+              )}
+              {critic}
+              <div className="rival">
+                <i className="dot" />
+                <div><b>AI RIVAL</b><span>is picking a card and sketching something loud</span></div>
+              </div>
+            </aside>
+            <div className="padcol">
+              <div className="pad">
+                <div className="rings" aria-hidden="true">{Array.from({ length: 14 }, (_, i) => <i key={i} />)}</div>
+                <div className="sheet">
+                  <SketchPad ref={pad} locked={locked} onStroke={(n) => n % 3 === 1 && pop(REACT[Math.floor(n / 3) % REACT.length])} />
+                  <div className="words">
+                    <label className="field bubble">
+                      <span>SPEECH BUBBLE</span>
+                      <input type="text" maxLength={70} value={bubble} disabled={locked} placeholder="Optional: what do they yell?" onChange={(e) => setBubble(e.target.value)} />
+                      <em>{bubble.length}/70</em>
+                    </label>
+                    <button type="button" className="gold lock" onClick={() => lockIn(true)} disabled={locked || phase !== "draw"}>LOCK IN!</button>
+                  </div>
                 </div>
               </div>
             </div>
-            <div className="hand" role="group" aria-label="Your White Wildcards: pick one, or none to go freestyle">
-              <div className="hand-label">
-                <b>YOUR WILDCARDS</b>
-                <span>{pickedCard ? "Card in play. Tap again to go freestyle." : "Tap one to play it (+5), or go freestyle."}</span>
-              </div>
-              <div className="cards">
-                {hand.map((c, i) => (
-                  <WhiteCard key={c.id} card={c} issue={(round - 1) * 3 + i + 1} active={picked === c.id} disabled={locked} onToggle={() => setPicked((p) => (p === c.id ? null : c.id))} />
-                ))}
-              </div>
-            </div>
-          </section>
-        </div>
+          </div>
+        </section>
       )}
 
       {phase === "stage" && (

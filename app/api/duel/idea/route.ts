@@ -13,7 +13,7 @@ import type { RoundResult } from "@/lib/types";
 
 // The optional ✨ IDEA chip on Step 2: one deadpan speech bubble the player can keep, edit or ignore.
 // The client sends only card ids and a match id or room code; the server looks up every word of the prompt.
-export const maxDuration = 15;
+export const maxDuration = 20;
 
 const MATCH_ID = /^[a-z0-9-]{8,40}$/;
 const bad = (message: string, status = 400) => Response.json({ error: message }, { status });

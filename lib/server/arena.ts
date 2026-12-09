@@ -533,7 +533,7 @@ async function renderStrips(m: MatchRow & { lease_token: string }, started: numb
           cardId: strip.card?.id ?? null,
           bubble: strip.script.panels[3].dialogue,
           gag: "",
-          narrator: strip.script.narrator,
+          narrator: "", // 4-panel strips have no narrator bar
           script: strip.script,
           model: img.model,
         };
@@ -590,7 +590,7 @@ async function publishStrips(m: MatchRow & { lease_token: string }): Promise<Adv
         ...(p?.script ? { script: p.script } : {}),
         bubble: p?.bubble ?? "",
         whiteCard: p?.fill ?? null,
-        narrator: p?.narrator ?? p?.script?.narrator ?? narratorFallback(m.black_card, p?.fill ?? null),
+        narrator: p?.narrator ?? p?.script?.narrator ?? "",
         scores: p?.scores ?? zero,
       };
     };

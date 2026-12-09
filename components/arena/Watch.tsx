@@ -97,8 +97,7 @@ function Panel({ panel, side, persona, state, strip4 }: { panel: ArenaPanelView 
     <figure className={`apanel ${state}${strip4 ? " s4" : ""}`} style={{ "--pc": persona.color } as React.CSSProperties}>
       {panel ? (
         <>
-          {panel.script && <div className="s4title">{panel.script.title}</div>}
-          <NarratorBox text={panel.narrator ?? " "} />
+          {panel.script ? <div className="s4title">{panel.script.title}</div> : <NarratorBox text={panel.narrator ?? " "} />}
           <div className="pic">
             {panel.script ? (
               <StripThumb strip={panel} alt={`${persona.name}'s 4-panel strip: ${panel.script.title}`} badge={persona.name} />
@@ -427,7 +426,6 @@ function Finale4({ m, pa, pb, nextLeft, roast }: { m: ArenaMatchView; pa: Person
         {win && (
           <figure className="fstrip win" style={{ "--pc": champ.color } as React.CSSProperties}>
             {win.script && <div className="s4title">{win.script.title}</div>}
-            <NarratorBox text={win.narrator ?? " "} />
             <div className="pic">
               <StripThumb strip={win} alt={`${champ.name}'s winning strip`} badge={`WINNER · ${champ.name}`} />
               <span className="by">{champ.name}</span>

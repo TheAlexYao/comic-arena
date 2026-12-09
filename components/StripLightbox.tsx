@@ -15,7 +15,6 @@ export interface StripLike {
   imageUrl: string; // the 2K strip
   thumbUrl?: string; // the 1024px preview, shown in grids until the lightbox opens
   script?: StripScript;
-  narrator?: string | null;
 }
 
 export interface LightboxAction {
@@ -79,8 +78,8 @@ export function StripLightbox({ strip, alt, badge, action, onClose, opener }: Pr
   const caption = beat
     ? beat.dialogue
       ? { who: `PANEL ${panel + 1} · ${speakerLabel(beat.speaker) || "SPEAKER"}`, text: `“${beat.dialogue}”` }
-      : { who: `PANEL ${panel + 1}`, text: "(no words: the drawing is the joke)" }
-    : { who: script?.title ?? "THE WHOLE STRIP", text: strip.narrator ?? script?.narrator ?? "Tap a panel to zoom in." };
+      : { who: `PANEL ${panel + 1} · SILENT BEAT`, text: "(silent beat)" }
+    : { who: script?.title ?? "THE WHOLE STRIP", text: "Tap a panel to zoom in." };
 
   return createPortal(
     <div className="lbx" role="dialog" aria-modal="true" aria-label={`Zoomed strip: ${alt}`} onClick={onClose}>

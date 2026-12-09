@@ -12,7 +12,7 @@ const MODE = { quick: "QUICK PLAY", "1v1": "1V1", party: "PARTY", arena: "AI ARE
 
 /**
  * The comic-magazine grid of recent published strips: mode badge, style pill, winner and last word, with either the
- * full 4-panel strip (square card with its title and narrator bar) or an older strip's two captioned panels.
+ * full 4-panel strip (square card with its title, no narrator bar) or an older strip's two captioned panels.
  */
 export default function Gallery({ comics }: { comics: GalleryComic[] }) {
   return (
@@ -47,7 +47,6 @@ export default function Gallery({ comics }: { comics: GalleryComic[] }) {
                   {c.format === "strip4" ? (
                     <figure className="g4">
                       <div className="s4title">{c.stripTitle ?? "A COMIC ARENA STRIP"}</div>
-                      <NarratorBox text={c.narrator1} />
                       <div className="pic">
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img src={c.panel1Url} alt={`${c.stripTitle ?? "A 4-panel strip"}: 4-panel comic strip`} loading="lazy" />

@@ -318,7 +318,6 @@ export default function PlayerRoom({ code }: { code: string }) {
         {win && strip4 && (
           <figure className="phonepanel s4">
             {win.script && <div className="s4title">{win.script.title}</div>}
-            <NarratorBox text={win.narrator} />
             <StripThumb strip={win} alt={`Winning strip by ${win.name}`} badge={`${win.name} WINS`} />
           </figure>
         )}

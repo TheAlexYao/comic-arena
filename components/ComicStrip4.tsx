@@ -3,30 +3,32 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { music, sfx, typeOut, type TypeJob } from "@/lib/client/audio";
-import { fitCaption, fitWidth, loadImg, savePng } from "@/lib/client/canvas";
+import { fitWidth, loadImg, savePng } from "@/lib/client/canvas";
 import { quadrant, speakerLabel, voicesFor } from "@/lib/client/strip";
 import type { ComicRecord, PanelResult } from "@/lib/types";
-import NarratorBox from "./NarratorBox";
 import SoundControls from "./SoundControls";
 import { StripLightbox, StripThumb } from "./StripLightbox";
 import { StylePill } from "./StylePicker";
 import "./comic.css";
 import "./strip.css";
 
-// The published Full 4-Panel Comic: strip title, yellow narrator bar and the 2K 2x2 strip, plus the Guided View:
-// PLAY THE STRIP zooms Panel 1 -> 2 -> 3 -> 4 inside a square window (scale 2 at each corner), typing each panel's
-// line in the caption bar with its speaker's Ace Attorney-style blips, starting with the narrator, then zooms back
-// out. PEEK CUT STRIP shows the strips that lost; DOWNLOAD PNG exports title, narrator bar, strip and footer.
+// The published Full 4-Panel Comic: strip title, badges and the 2K 2x2 strip (no narrator bar, so nothing spoils
+// the joke before Panel 1), plus the Guided View: PLAY THE STRIP zooms Panel 1 -> 2 -> 3 -> 4 inside a square window
+// (scale 2 at each corner), typing each panel's line in the caption bar with its speaker's Ace Attorney-style blips;
+// a silent panel holds for a beat with no blips. Then it zooms back out. PEEK CUT STRIP shows the strips that lost;
+// DOWNLOAD PNG exports title, strip and footer.
 
 const MODE = { quick: "QUICK PLAY", "1v1": "1V1", party: "PARTY MODE", arena: "AI ARENA" } as const;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const SILENT_BEAT_MS = 1500; // a silent panel holds this long with no blips, so the reaction beat lands
 
 export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   const strip = comic.canon[0] as PanelResult;
   const script = strip.script;
   const title = comic.title ?? script?.title ?? "A COMIC ARENA STRIP";
   const [zoom, setZoom] = useState(-1); // -1 = the whole strip, 0-3 = one panel filling the window
-  const [beat, setBeat] = useState<"narr" | number | null>(null);
+  const [beat, setBeat] = useState<number | null>(null); // the panel in the caption bar, null = the whole strip
+  const [playing, setPlaying] = useState(false);
   const [typed, setTyped] = useState("");
   const [peek, setPeek] = useState(false);
   const [lightbox, setLightbox] = useState(false);
@@ -57,24 +59,27 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   const stop = () => {
     run.current++;
     job.current?.cancel();
+    setPlaying(false);
     setBeat(null);
     setZoom(-1);
   };
 
+  /** Buttons 1-4: zoom straight to one panel and show its whole line at once. */
+  const jump = (i: number) => {
+    stop();
+    sfx("flip");
+    setZoom(i);
+    setBeat(i);
+    setTyped(script?.panels[i]?.dialogue ?? "");
+  };
+
   const play = async () => {
-    if (beat !== null) return stop();
+    if (playing) return stop();
     const me = ++run.current;
     const live = () => run.current === me;
     const voice = script ? voicesFor(script) : () => "player" as const;
     sfx("select");
-    setZoom(-1);
-    setBeat("narr");
-    setTyped("");
-    await pause(350);
-    if (!live()) return;
-    job.current = typeOut(strip.narrator, setTyped, "narrator", 30);
-    await job.current.done;
-    await pause(500);
+    setPlaying(true);
     for (let i = 0; i < 4; i++) {
       if (!live()) return;
       const p = script?.panels[i];
@@ -82,19 +87,21 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
       setBeat(i);
       setTyped("");
       sfx("flip");
-      await pause(800);
-      if (!live()) return;
       if (p?.dialogue) {
+        await pause(800);
+        if (!live()) return;
         job.current = typeOut(p.dialogue, setTyped, voice(p.speaker));
         await job.current.done;
         await pause(900);
-      } else await pause(1500);
+      } else await pause(SILENT_BEAT_MS);
     }
     if (!live()) return;
     setZoom(-1);
     sfx("chime", 2);
     await pause(700);
-    if (live()) setBeat(null);
+    if (!live()) return;
+    setBeat(null);
+    setPlaying(false);
   };
 
   const copy = async () => {
@@ -107,20 +114,19 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
     }
   };
 
-  // The PNG: title band, yellow narrator bar, the full 2K strip, then the COMIC ARENA footer with the Critic's last word.
+  // The PNG: title band, the full 2K strip, then the COMIC ARENA footer with the Critic's last word.
   const download = async () => {
     sfx("select");
     try {
       const css = getComputedStyle(document.documentElement);
       const display = css.getPropertyValue("--font-display").trim() || '"Lilita One"';
       const sans = css.getPropertyValue("--font-sans").trim() || '"Fredoka"';
-      const captionFont = (px: number) => `700 ${px}px ${sans}, "Fredoka", system-ui, sans-serif`;
-      await Promise.all([document.fonts.load(`48px ${display}`), document.fonts.load(captionFont(40))]).catch(() => {});
+      await Promise.all([document.fonts.load(`48px ${display}`), document.fonts.load(`600 30px ${sans}`)]).catch(() => {});
       const img = await loadImg(strip.imageUrl);
-      const INK = "#1a0e2c", S = 2048, G = 32, HEAD = 150, CAP = 140, FOOT = 120, PAD = 34;
+      const INK = "#1a0e2c", S = 2048, G = 32, HEAD = 150, FOOT = 120;
       const c = document.createElement("canvas");
       c.width = S + G * 2;
-      c.height = G + HEAD + CAP + S + FOOT;
+      c.height = G + HEAD + S + FOOT;
       const g = c.getContext("2d")!;
       g.fillStyle = INK;
       g.fillRect(0, 0, c.width, c.height);
@@ -134,23 +140,13 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
       const t = fitWidth(g, title, S);
       g.strokeText(t, G, G + HEAD / 2 + 4);
       g.fillText(t, G, G + HEAD / 2 + 4);
-      // Yellow narrator bar
-      const capY = G + HEAD;
-      g.fillStyle = "#ffe36a";
-      g.fillRect(G, capY, S, CAP);
-      const cap = fitCaption(g, strip.narrator, captionFont, S - PAD * 2, 2, 48, 30);
-      g.font = captionFont(cap.size);
-      g.fillStyle = INK;
-      const lh = cap.size * 1.2;
-      const shown = (cap.lines.length > 2 ? [cap.lines[0], cap.lines.slice(1).join(" ")] : cap.lines).map((l) => fitWidth(g, l, S - PAD * 2));
-      shown.forEach((l, k) => g.fillText(l, G + PAD, capY + CAP / 2 + (k - (shown.length - 1) / 2) * lh + 2));
-      g.fillRect(G, capY + CAP - 4, S, 8);
       // The strip
-      g.drawImage(img, 0, 0, img.width, img.height, G, capY + CAP, S, S);
+      const top = G + HEAD;
+      g.drawImage(img, 0, 0, img.width, img.height, G, top, S, S);
       g.lineWidth = 8;
-      g.strokeRect(G + 4, capY + 4, S - 8, CAP + S - 8);
+      g.strokeRect(G + 4, top + 4, S - 8, S - 8);
       // Footer
-      const fy = capY + CAP + S + FOOT / 2 + 4;
+      const fy = top + S + FOOT / 2 + 4;
       g.font = `400 64px ${display}, "Lilita One", sans-serif`;
       g.lineWidth = 12;
       g.strokeStyle = INK;
@@ -174,12 +170,11 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
   const headline = comic.winnerLabel ?? (comic.champion === "you" ? "YOUR STRIP WINS!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!");
   const again = comic.mode === "1v1" ? "/1v1" : comic.mode === "party" ? "/party" : comic.mode === "arena" ? "/watch" : "/play";
   const p = typeof beat === "number" ? script?.panels[beat] : undefined;
+  const silent = typeof beat === "number" && !p?.dialogue;
   const now =
-    beat === "narr"
-      ? { who: "NARRATOR", text: typed }
-      : typeof beat === "number"
-        ? { who: `PANEL ${beat + 1} · ${p?.dialogue ? speakerLabel(p.speaker) || "SPEAKER" : "SILENT BEAT"}`, text: p?.dialogue ? `“${typed}”` : "(no words: the drawing is the joke)" }
-        : { who: "THE CRITIC'S LAST WORD", text: comic.lastWord ?? "Four panels, one story, and not a single wasted line of ink." };
+    typeof beat === "number"
+      ? { who: `PANEL ${beat + 1} · ${p?.dialogue ? speakerLabel(p.speaker) || "SPEAKER" : "SILENT BEAT"}`, text: p?.dialogue ? `“${typed}”` : "(silent beat)" }
+      : { who: "THE CRITIC'S LAST WORD", text: comic.lastWord ?? "Four panels, one story, and not a single wasted line of ink." };
 
   return (
     <main className="comic c4">
@@ -199,7 +194,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
         </header>
 
         <div className="s4grid">
-          <figure className={`s4frame${beat !== null ? " playing" : ""}`}>
+          <figure className={`s4frame${playing ? " playing" : ""}`}>
             <div className="s4head">
               <h1 className="s4name">{title}</h1>
               <span className="s4pills">
@@ -208,8 +203,7 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
                 {comic.styleId && <StylePill styleId={comic.styleId} always />}
               </span>
             </div>
-            <NarratorBox text={strip.narrator} on={beat === "narr"} typed={beat === "narr" ? typed : undefined} />
-            <div className="s4view" onClick={() => beat === null && openLightbox()} role="button" tabIndex={0} aria-label="Zoom into the strip" onKeyDown={(e) => e.key === "Enter" && openLightbox()}>
+            <div className="s4view" onClick={() => !playing && openLightbox()} role="button" tabIndex={0} aria-label="Zoom into the strip" onKeyDown={(e) => e.key === "Enter" && openLightbox()}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src={strip.imageUrl} alt={`${title}: a 4-panel comic strip by ${strip.who}`} style={quadrant(zoom)} />
               {zoom >= 0 && <b className="s4n">{zoom + 1}</b>}
@@ -219,14 +213,16 @@ export default function ComicStrip4({ comic }: { comic: ComicRecord }) {
 
           <aside className="s4side">
             <div className="now" aria-live="polite">
-              <span className={`eq${beat !== null ? " on" : ""}`} aria-hidden="true"><i /><i /><i /></span>
+              <span className={`eq${playing ? " on" : ""}`} aria-hidden="true"><i /><i /><i /></span>
               <b className="who">{now.who}</b>
-              <span className="txt">{now.text}</span>
+              <span className={`txt${silent ? " silent" : ""}`}>{now.text}</span>
             </div>
-            <div className="s4dots" aria-hidden="true">
-              {["N", "1", "2", "3", "4"].map((d, i) => <i key={d} className={(i === 0 ? beat === "narr" : beat === i - 1) ? "on" : ""}>{d}</i>)}
+            <div className="s4dots" role="group" aria-label="Jump to a panel">
+              {[0, 1, 2, 3].map((i) => (
+                <button key={i} type="button" className={beat === i ? "on" : ""} aria-pressed={beat === i} aria-label={`Panel ${i + 1}`} onClick={() => jump(i)}>{i + 1}</button>
+              ))}
             </div>
-            <button type="button" className="gold go" onClick={play}>{beat !== null ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
+            <button type="button" className="gold go" onClick={play}>{playing ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
             <div className="row">
               <button type="button" className="slabbtn" onClick={openLightbox}>ZOOM IN</button>
               {comic.cut.length > 0 && (

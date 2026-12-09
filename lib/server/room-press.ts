@@ -109,7 +109,7 @@ async function renderStrips(snap: Snapshot, leased: { lock_token: string; press_
     if (!locked || locked.room.status !== room.status || locked.room.lock_token !== token) return; // the lease moved on: another request owns this round now
     const judged = done.map((r, i) => ({
       ...r.sub,
-      narrator: r.script.narrator,
+      narrator: r.script.narrator ?? "", // 4-panel strips have no narrator bar (older scripts still carry one)
       crowd_line: verdict.crowdLines[i],
       critic_score: verdict.scores[i].total,
       critic_breakdown: verdict.scores[i],

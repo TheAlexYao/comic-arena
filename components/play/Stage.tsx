@@ -105,8 +105,7 @@ function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking
         <div className="inner">
           <div className="face back">{back}</div>
           <div className="face front">
-            {strip4 && <div className="s4title">{p?.script?.title ?? " "}</div>}
-            <NarratorBox text={caption} />
+            {strip4 ? <div className="s4title">{p?.script?.title ?? " "}</div> : <NarratorBox text={caption} />}
             <div className="pic">
               {p && strip4 ? (
                 <StripThumb strip={p} alt={alt} badge={name} />

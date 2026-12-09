@@ -20,12 +20,13 @@ export interface StripBeat {
   dialogue: string; // at most 7 words; panel 4 of a player's strip is their own bubble, word for word
 }
 
-/** A whole 4-panel strip script: title, narrator bar, locked characters and exactly 4 beats. */
+/** A whole 4-panel strip script: title, locked characters and exactly 4 beats. */
 export interface StripScript {
   title: string;
-  narrator: string;
+  narrator?: string; // only scripts written before 2026-12-09 have one; it is never shown, so it cannot spoil Panel 1
   characters: string[];
   panels: StripBeat[];
+  archetype?: string; // the comedy archetype the Showrunner wrote it in (absent on older and canned scripts)
 }
 
 export interface PanelResult {
@@ -39,7 +40,7 @@ export interface PanelResult {
   whiteCard: string | null;
   gag?: string;
   boost?: string; // player panel: the Comedy Brain's "Yes, And..." staging added on top of the player's idea
-  narrator: string; // the yellow Narrator Caption Box line (strips stored before captions get a fallback on read)
+  narrator: string; // strip2: the yellow Narrator Caption Box line (strips stored before captions get a fallback on read); strip4: empty, never shown
   scores: Scores;
 }
 

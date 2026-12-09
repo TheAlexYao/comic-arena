@@ -57,7 +57,7 @@
 
 /* ---------- the published Full 4-Panel Comic and its Guided View ---------- */
 .comic.c4 .wrap { max-width: 1240px; }
-.c4 .s4grid { display: grid; grid-template-columns: minmax(0, min(100%, calc(100dvh - 300px), 760px)) minmax(300px, 1fr); gap: 24px; align-items: start; }
+.c4 .s4grid { display: grid; grid-template-columns: minmax(0, min(100%, calc(100dvh - 256px), 760px)) minmax(300px, 1fr); gap: 24px; align-items: start; }
 .c4 .s4frame { margin: 0; display: flex; flex-direction: column; background: var(--taste-ink); border: 5px solid var(--taste-ink); border-radius: 6px; box-shadow: 0 8px 0 #0c0518, 0 0 0 3px rgba(255,253,245,.14); --narr-size: clamp(13px, 1.3vw, 17px); }
 .c4 .s4head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 10px 6px; }
 .c4 .s4name { flex: 1 1 100%; min-width: 0; margin: 0; font: 400 clamp(18px, 1.9vw, 26px)/1.05 var(--taste-display); letter-spacing: .04em; color: var(--taste-sun); -webkit-text-stroke: .14em var(--taste-ink); paint-order: stroke fill; overflow-wrap: anywhere; }
@@ -76,8 +76,10 @@
 .c4 .s4side .now { margin-top: 0; min-height: 84px; align-items: flex-start; flex-wrap: wrap; border-radius: 18px; padding: 12px 16px; }
 .c4 .s4side .now .txt { flex: 1 1 100%; font-size: 18px; line-height: 24px; }
 .c4 .s4dots { display: flex; gap: 8px; }
-.c4 .s4dots i { width: 36px; height: 36px; display: grid; place-items: center; border-radius: 50%; border: 3px solid rgba(255,253,245,.35); font: 700 13px/1 var(--taste-mono); font-style: normal; color: rgba(255,253,245,.6); transition: transform 160ms var(--taste-pop); }
-.c4 .s4dots i.on { background: var(--taste-sun); border-color: var(--taste-ink); color: var(--taste-ink); transform: scale(1.15); }
+.c4 .s4dots button { width: 40px; height: 40px; padding: 0; display: grid; place-items: center; border-radius: 50%; border: 3px solid rgba(255,253,245,.35); background: transparent; font: 700 15px/1 var(--taste-mono); color: rgba(255,253,245,.75); cursor: pointer; transition: transform 160ms var(--taste-pop), border-color 160ms; }
+.c4 .s4dots button:hover, .c4 .s4dots button:focus-visible { border-color: var(--taste-sun); color: var(--taste-white); }
+.c4 .s4dots button.on { background: var(--taste-sun); border-color: var(--taste-ink); color: var(--taste-ink); transform: scale(1.15); }
+.c4 .s4side .now .txt.silent { font-style: italic; color: #6b5a86; }
 .c4 .s4side .go { width: 100%; margin: 0; }
 .c4 .s4side .row { margin-top: 0; }
 .c4 .s4card { margin: 0; font: 600 15px/21px var(--taste-sans); color: #e6ddf7; }

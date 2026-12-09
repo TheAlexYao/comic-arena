@@ -177,7 +177,15 @@ export default function HostStage({ code }: { code: string }) {
   const canStart = view.players.length >= 2 && humans >= 1;
   const maxVotes = Math.max(1, ...view.panels.map((p) => p.votes ?? 0));
   const card = round === 1 ? (view.blackCard?.text ?? "") : (view.twist ?? "");
-  const podium = [...view.players].sort((a, b) => b.score - a.score);
+  // Ties break on the Critic's total, as the published comic's podium does (room-press.ts), never on join order.
+  const criticTotal = new Map<string, number>();
+  const seenPanels = new Set<string>();
+  for (const p of [...view.history.flatMap((r) => r.panels), ...view.panels]) {
+    if (!p.playerId || seenPanels.has(p.id)) continue;
+    seenPanels.add(p.id);
+    criticTotal.set(p.playerId, (criticTotal.get(p.playerId) ?? 0) + (p.scores?.total ?? 0));
+  }
+  const podium = [...view.players].sort((a, b) => b.score - a.score || (criticTotal.get(b.id) ?? 0) - (criticTotal.get(a.id) ?? 0));
 
   let body: React.ReactNode;
   if (stage === "lobby") {

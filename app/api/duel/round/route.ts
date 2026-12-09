@@ -151,7 +151,7 @@ export async function POST(req: Request) {
       bubble: script.panels[3].dialogue,
       whiteCard,
       ...(gag ? { gag } : {}),
-      narrator: script.narrator,
+      narrator: "", // 4-panel strips have no narrator bar: the reader meets the strip cold at Panel 1
       scores: verdict.scores[i],
     });
     const a = strip("a", "YOU", pa, mine.script, fill, 0);
@@ -195,7 +195,7 @@ export async function POST(req: Request) {
     const core = (id: string | null | undefined) => (isPackCard(id) ? null : id);
     await recordRoundOnce(`quick:${matchId}:r1`, [core(white?.id), core(rival.card?.id)], [core(winner === "a" ? white?.id : rival.card?.id)]);
     if (pack) await countPlayOnce(pack.id, `pack:quick:${matchId}`);
-    console.info(`[round] ${matchId} strip4 timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} rivalFreestyle=${!rival.card} blind=${result.blindOrder} degraded=${degraded.join(",") || "none"}`);
+    console.info(`[round] ${matchId} strip4 timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} archetypes=${mine.script.archetype ?? "canned"},${rival.script.archetype ?? "canned"} rivalFreestyle=${!rival.card} blind=${result.blindOrder} degraded=${degraded.join(",") || "none"}`);
     return result;
   };
 

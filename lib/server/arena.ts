@@ -152,7 +152,8 @@ async function startGate(last: MatchRow | null): Promise<StartGate> {
 /** Whether an advance call would find work to do right now. */
 function isDue(m: MatchRow | null, gate: StartGate): boolean {
   if (!m || !isLive(m)) return gate.canStart;
-  if (m.status === "r1_render" || m.status === "r2_render") return leaseFree(m) && m.attempts < MAX_ATTEMPTS;
+  // At the retry cap a free render is still due: the next advance marks the match failed (no AI call) instead of freezing.
+  if (m.status === "r1_render" || m.status === "r2_render") return leaseFree(m);
   return past(m.phase_ends_at) && leaseFree(m);
 }
 
@@ -258,7 +259,9 @@ export class ArenaError extends Error {
 export async function arenaVote(viewerHash: string, matchId: string, round: 1 | 2, choice: Side): Promise<{ votesA: number; votesB: number; myVote: Side }> {
   await tx(async (db) => {
     const { rows: [m] } = await db.query<{ status: ArenaStatus; open: boolean }>(
-      "select status, phase_ends_at > now() as open from public.arena_matches where id = $1 for share",
+      // clock_timestamp(), not now(): the deadline is checked after the shared lock is held, so a vote that waited
+      // behind the publishing lease is refused instead of landing after the final count.
+      "select status, phase_ends_at > clock_timestamp() and lease_token is null as open from public.arena_matches where id = $1 for share",
       [matchId],
     );
     if (!m) throw new ArenaError("That battle is over.", 404);
@@ -380,6 +383,8 @@ async function tryStart(viewerHash: string, hadCookie: boolean): Promise<{ match
 /** Plan one advance: cheap checks answer at once; paid work is returned already holding its lease. */
 export async function planAdvance(viewerHash: string, hadCookie: boolean): Promise<AdvancePlan> {
   const m = await latest();
+  // Every paid step (and every new match) needs the caller to be a spectator on /watch right now.
+  const watching = async () => hadCookie && (await isActiveViewer(viewerHash));
   if (m && isLive(m)) {
     if (m.updated_at.getTime() < Date.now() - STALE_MINUTES * 60_000 && leaseFree(m)) {
       await sql(`update public.arena_matches set status = 'failed', lease_token = null, lease_expires_at = null, updated_at = now() where id = $1 and ${LIVE} and updated_at < now() - make_interval(mins => $2)`, [m.id, STALE_MINUTES]);
@@ -389,6 +394,7 @@ export async function planAdvance(viewerHash: string, hadCookie: boolean): Promi
     switch (m.status) {
       case "r1_render":
       case "r2_render": {
+        if (!(await watching())) return { now: "no_viewers" };
         const leased = await takeLease(m);
         return leased ? { run: (started) => renderRound(leased, roundOfStatus(m.status), started) } : { now: "busy" };
       }
@@ -397,11 +403,13 @@ export async function planAdvance(viewerHash: string, hadCookie: boolean): Promi
         return { now: (await closeRound1(m.id)) ? "locked" : "busy" };
       case "r1_reveal": {
         if (!past(m.phase_ends_at)) return { now: "wait" };
+        if (!(await watching())) return { now: "no_viewers" };
         const leased = await takeLease(m, { needPhaseOver: true, moveTo: "r2_render" });
         return leased ? { run: (started) => renderRound(leased, 2, started) } : { now: "busy" };
       }
       case "r2_vote": {
         if (!past(m.phase_ends_at)) return { now: "wait" };
+        if (!(await watching())) return { now: "no_viewers" };
         const leased = await takeLease(m, { needPhaseOver: true });
         return leased ? { run: () => publish(leased) } : { now: "busy" };
       }
@@ -555,4 +563,3 @@ async function publish(m: MatchRow & { lease_token: string }): Promise<AdvanceRe
     throw e;
   }
 }
-

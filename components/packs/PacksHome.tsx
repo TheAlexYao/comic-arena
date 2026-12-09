@@ -11,15 +11,6 @@ import SoundControls from "../SoundControls";
 import "./packs.css";
 
 const SPARKS = ["Cloud Conference", "Roommate Drama", "Space Pirates", "Wedding Disasters", "Medieval IT Help Desk", "Dentist Waiting Room"];
-/** The comic name this device used last in 1V1 or Party Mode, if any. */
-const savedName = () => {
-  try {
-    return localStorage.getItem("ca:name") ?? "";
-  } catch {
-    return "";
-  }
-};
-
 const SORTS: { id: PackSort; label: string }[] = [
   { id: "featured", label: "FEATURED" },
   { id: "popular", label: "POPULAR" },
@@ -65,7 +56,7 @@ export default function PacksHome({ initial }: { initial: PackSummary[] }) {
     sfx("select");
     sfx("whoosh");
     try {
-      const res = await fetch("/api/packs/forge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme, creatorName: name || savedName() }) });
+      const res = await fetch("/api/packs/forge", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ theme, creatorName: name }) });
       const json = (await res.json().catch(() => ({}))) as { slug?: string; error?: string };
       // The forge streams back as 200 and reports a late failure as `{ error }`, so check both.
       if (!res.ok || json.error || !json.slug) throw new Error(json.error || "The forge sputtered. Hit FORGE again.");

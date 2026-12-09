@@ -8,7 +8,7 @@ import { panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
 import { countPlayOnce, deckOf, packCards } from "@/lib/server/packs";
 import { recordRoundOnce } from "@/lib/server/stats";
-import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
+import { getJson, putJsonOnce, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult } from "@/lib/types";
 
 // One round of the Comedy Showdown. Everything that can run at once does:
@@ -209,7 +209,13 @@ export async function POST(req: Request) {
       styleId,
       packSlug,
     };
-    await putJson(`rounds/${matchId}/r${round}.json`, result);
+    // Write-once: if a racing request for the same round stored its result first, that one stands and is returned,
+    // so one strip can never mix two packs, styles or Round 1 results.
+    if (!(await putJsonOnce(`rounds/${matchId}/r${round}.json`, result))) {
+      const stored = await getJson<RoundResult>(`rounds/${matchId}/r${round}.json`);
+      if (stored) return stored;
+      throw new Error("round result was reported stored but could not be read back");
+    }
     // Pack cards stay out of the core deck's win-rates; a pack match counts once toward its play count.
     const core = (id: string | null | undefined) => (isPackCard(id) ? null : id);
     await recordRoundOnce(`quick:${matchId}:r${round}`, [core(white?.id), core(rival.card?.id)], [core(winner === "a" ? white?.id : rival.card?.id)]);

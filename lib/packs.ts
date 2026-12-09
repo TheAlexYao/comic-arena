@@ -52,8 +52,9 @@ export function cleanTheme(raw: unknown): { theme: string } | { error: string } 
 /** Pack card ids never collide with the core deck's (r1-01, w-prop-01, ...). */
 export const isPackCard = (id: string | null | undefined) => Boolean(id && id.startsWith("pk-"));
 
+/** Model output becomes card text only when it is a string; anything else (objects, numbers) is dropped. */
 const tidy = (s: unknown, max: number) =>
-  String(s ?? "")
+  (typeof s === "string" ? s : "")
     .replace(/[\u0000-\u001f\u007f]/g, " ")
     .replace(/\s+/g, " ")
     .trim()
@@ -61,8 +62,9 @@ const tidy = (s: unknown, max: number) =>
     .slice(0, max)
     .trim();
 
-/** Words a card may never contain: links, handles, markup. The model is told the same; this is the backstop. */
-const UNSAFE_CARD = /https?:|www\.|\.com\b|@\w|#\w|<[^>]*>|[{}`]/i;
+/** Words a card may never contain: links, handles, markup, or anything that reads like an instruction to a model.
+ * The model is told the same; this is the backstop, since card text is reused in later prompts. */
+const UNSAFE_CARD = { test: (t: string) => /https?:|www\.|\.com\b|@\w|#\w|<[^>]*>|[{}`]/i.test(t) || INJECTION.test(t) };
 
 /**
  * Validate a forged pack. Every Black Card holds exactly one `_____` (any run of 3+ underscores is normalised);

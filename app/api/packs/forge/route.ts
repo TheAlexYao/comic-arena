@@ -3,7 +3,7 @@ import { cleanName } from "@/lib/rooms";
 import { forgePackCards } from "@/lib/server/comedy";
 import { hasDb } from "@/lib/server/db";
 import { createPack } from "@/lib/server/packs";
-import { clientIp, refundForge, takeForge, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, takeForge, tooMany } from "@/lib/server/rate-limit";
 import { keepalive } from "@/lib/server/room-api";
 
 // The Custom Deck Forge: { theme, creatorName } -> a validated 16-card pack saved to public.custom_packs with a
@@ -28,16 +28,13 @@ export async function POST(req: Request) {
     async () => {
       const t0 = Date.now();
       const out = await forgePackCards(cleaned.theme);
-      if (!out) {
-        void refundForge(ip);
-        return { error: "The forge sputtered. Try a different theme, or hit FORGE again." };
-      }
+      // No refund once the models ran: a failed forge still spent its calls.
+      if (!out) return { error: "The forge sputtered. Try a different theme, or hit FORGE again." };
       const pack = await createPack({ ...out.pack, theme: cleaned.theme, creatorName });
       console.info(`[forge] ${pack.slug} in ${Date.now() - t0}ms model=${out.model}`);
       return { slug: pack.slug, pack };
     },
     (e) => {
-      void refundForge(ip);
       console.error("[forge] failed:", (e as Error).message);
       return { error: "The forge sputtered. Hit FORGE again." };
     },

@@ -6,7 +6,7 @@ import { judgeRoom, punchUpPlayerVisual, rivalMove } from "@/lib/server/comedy";
 import { sql, tx } from "@/lib/server/db";
 import { renderPanel, type ImageRef } from "@/lib/server/gemini";
 import { panelPrompt, panelStory } from "@/lib/server/prompts";
-import { cardText, fillOf, loadRoom, releaseLease, revealRound, roundCard, takeLease, type PlayerRow, type Snapshot, type SubRow } from "@/lib/server/rooms";
+import { cardText, fillOf, holdsLease, loadRoom, PRESS_ATTEMPTS, releaseLease, revealRound, roundCard, takeLease, type PlayerRow, type Snapshot, type SubRow } from "@/lib/server/rooms";
 import { recordCards } from "@/lib/server/stats";
 import { getObject, putMedia, readMediaUrl, SKETCH_KEY } from "@/lib/server/storage";
 import { VOTE_SECONDS } from "@/lib/rooms";
@@ -16,14 +16,15 @@ import type { ComicRecord, PanelResult } from "@/lib/types";
 //   render:  every panel of the round in parallel ("Yes, And..." staging + Nano Banana 3; bots pick a move first),
 //            then one blind Critic pass (scores, narrator captions, Round 2 continuations, Party crowd lines).
 //   publish: the final 2-panel strip, the Critic's last word, S3 + the public gallery.
-// A panel that rendered is saved at once, so a retry after a timeout only redraws what is missing.
+// A panel that rendered is saved at once, so a retry after a timeout only redraws what is missing. Every write
+// carries the lease's lock_token, so a request whose lease ran out can never overwrite the one that took over.
 
 const ext = (type: string) => (type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png");
 const BUDGET_MS = 54_000; // inside the 60-second function limit, with time left to save
 
 type Rendered = { sub: SubRow; image: ImageRef };
 
-async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefined, round: 1 | 2, ctx: { card: string; panelOne: string | null; story?: string; canon: ImageRef | null }): Promise<Rendered | null> {
+async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefined, round: 1 | 2, ctx: { token: string; card: string; panelOne: string | null; story?: string; canon: ImageRef | null }): Promise<Rendered | null> {
   const { room } = snap;
   try {
     if (existing?.panel_url) {
@@ -56,7 +57,8 @@ async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
     }
     const panel = await renderPanel(prompt, refs);
     const url = await putMedia(`panels/${room.match_id}/r${round}-${sub.id.slice(0, 8)}-${crypto.randomUUID().slice(0, 8)}.${ext(panel.type)}`, panel.body, panel.type);
-    await sql("update public.room_submissions set panel_url = $2 where id = $1", [sub.id, url]);
+    const saved = await sql("update public.room_submissions set panel_url = $2 where id = $1 and exists (select 1 from public.rooms where code = $3 and lock_token = $4) returning id", [sub.id, url, room.code, ctx.token]);
+    if (!saved.length) return null; // the lease moved to another request; its own render saves this panel
     return { sub: { ...sub, panel_url: url }, image: panel };
   } catch (e) {
     console.error(`[room] ${room.code} r${round} panel for ${p.id.slice(0, 8)} failed: ${(e as Error).message}`);
@@ -68,6 +70,8 @@ async function drawPanel(snap: Snapshot, p: PlayerRow, existing: SubRow | undefi
 export async function renderRound(code: string, started = Date.now()): Promise<"done" | "busy" | "failed"> {
   const leased = await takeLease(code, ["r1_render", "r2_render"]);
   if (!leased) return "busy";
+  const token = leased.lock_token;
+  const final = leased.press_attempts >= PRESS_ATTEMPTS; // the last try goes ahead with any 2+ panels
   const snap = (await loadRoom(code))!;
   const { room } = snap;
   const round = room.status === "r2_render" ? 2 : 1;
@@ -86,11 +90,12 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
     }
     const subs = snap.subs.filter((x) => x.round === round);
     const t0 = Date.now();
-    const results = await Promise.all(snap.players.map((p) => drawPanel(snap, p, subs.find((x) => x.player_id === p.id), round, { card, panelOne, story, canon })));
+    const results = await Promise.all(snap.players.map((p) => drawPanel(snap, p, subs.find((x) => x.player_id === p.id), round, { token, card, panelOne, story, canon })));
     const done = results.filter((r): r is Rendered => r !== null);
-    console.info(`[room] ${code} r${round} rendered ${done.length}/${snap.players.length} in ${Date.now() - t0}ms`);
-    if (done.length < 2) {
-      await releaseLease(code);
+    console.info(`[room] ${code} r${round} attempt ${leased.press_attempts}: rendered ${done.length}/${snap.players.length} in ${Date.now() - t0}ms`);
+    // Wait for every player's panel (the next call redraws only the missing ones); the last attempt settles for 2+.
+    if (done.length < 2 || (done.length < snap.players.length && !final)) {
+      await releaseLease(code, token);
       return "failed";
     }
 
@@ -106,7 +111,7 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
 
     await tx(async (db) => {
       const locked = await loadRoom(code, db, true);
-      if (!locked || locked.room.status !== room.status) return; // someone else finished this round meanwhile
+      if (!locked || locked.room.status !== room.status || locked.room.lock_token !== token) return; // the lease moved on: another request owns this round now
       const judged = done.map((r, i) => ({
         ...r.sub,
         narrator: verdict.narrators[i] ?? narratorFallback(card, fillOf(r.sub)),
@@ -146,7 +151,7 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
     });
     return "done";
   } catch (e) {
-    await releaseLease(code).catch(() => {});
+    await releaseLease(code, token).catch(() => {});
     throw e;
   }
 }
@@ -155,6 +160,7 @@ export async function renderRound(code: string, started = Date.now()): Promise<"
 export async function publishRoom(code: string): Promise<"done" | "busy"> {
   const leased = await takeLease(code, ["publishing"]);
   if (!leased) return "busy";
+  const token = leased.lock_token;
   try {
     const snap = (await loadRoom(code))!;
     const { room, players } = snap;
@@ -197,12 +203,13 @@ export async function publishRoom(code: string): Promise<"done" | "busy"> {
       winnerLabel,
       podium,
     };
-    await saveComic(comic);
-    await sql("update public.rooms set comic_id = $2, status = 'done', lock_until = null, updated_at = now() where code = $1 and status = 'publishing'", [code, comic.id]);
+    if (!(await holdsLease(code, token))) return "busy"; // the lease moved on while the Critic wrote
+    await saveComic(comic, true);
+    await sql("update public.rooms set comic_id = $2, status = 'done', lock_until = null, lock_token = null, updated_at = now() where code = $1 and status = 'publishing' and lock_token = $3", [code, comic.id, token]);
     console.info(`[room] ${code} published ${comic.id} lastWord=${sign.model ?? "canned"}`);
     return "done";
   } catch (e) {
-    await releaseLease(code).catch(() => {});
+    await releaseLease(code, token).catch(() => {});
     throw e;
   }
 }

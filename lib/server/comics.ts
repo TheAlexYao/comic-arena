@@ -21,8 +21,11 @@ export async function lastWordFor(blackCard: string, twistCard: string, canon: P
   });
 }
 
-/** Save a finished strip: the full record in S3 (read by /comic/<id>) and one row in the public gallery. */
-export async function saveComic(comic: ComicRecord): Promise<void> {
+/**
+ * Save a finished strip: the full record in S3 (read by /comic/<id>) and one row in the public gallery. With
+ * `strict` (room strips) a failed gallery row fails the save, so the room's publish step retries it.
+ */
+export async function saveComic(comic: ComicRecord, strict = false): Promise<void> {
   await putJson(`comics/${comic.id}.json`, comic);
   if (!hasDb()) return;
   try {
@@ -42,6 +45,7 @@ export async function saveComic(comic: ComicRecord): Promise<void> {
       ],
     );
   } catch (e) {
+    if (strict) throw e;
     console.warn(`[comic] ${comic.id} saved, but the gallery row failed: ${(e as Error).message}`);
   }
 }

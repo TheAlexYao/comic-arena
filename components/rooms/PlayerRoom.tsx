@@ -284,8 +284,14 @@ export default function PlayerRoom({ code }: { code: string }) {
   } else if (stage === "publishing" || stage === "done") {
     body = (
       <div className="phonewait">
-        <h1 className="inked">{view.comicId ? "THE STRIP IS PRINTED!" : "PRINTING THE COMIC…"}</h1>
+        <h1 className="inked">{view.comicId ? "THE STRIP IS PRINTED!" : view.status === "done" ? "THE PRESS JAMMED FOR GOOD" : "PRINTING THE COMIC…"}</h1>
         {me && <p className="big">You finished with <b>{me.score}</b> points.</p>}
+        {view.status === "done" && !view.comicId && (
+          <div className="row">
+            <Link className="gold" href={is1v1 ? "/1v1" : "/party"}>PLAY AGAIN</Link>
+            <Link className="slabbtn dark" href="/gallery">GALLERY</Link>
+          </div>
+        )}
         {view.comicId && (
           <div className="row">
             <Link className="gold" href={`/comic/${view.comicId}`}>SEE THE COMIC</Link>

@@ -1,6 +1,6 @@
 import { findWhite } from "@/lib/deck";
 import { fail, roomRoute, tokenOf } from "@/lib/server/room-api";
-import { act, loadRoom, whoIs } from "@/lib/server/rooms";
+import { act, GRACE_SECONDS, loadRoom, whoIs } from "@/lib/server/rooms";
 import { putObject } from "@/lib/server/storage";
 
 // Player and host actions. Every one is checked against the caller's hashed token and the room's current step
@@ -46,16 +46,22 @@ export async function POST(req: Request, ctx: RouteContext<"/api/rooms/[code]/ac
       sketch = { type: `image/${m[1]}`, body: buf, ext: m[1] === "jpeg" ? "jpg" : m[1] };
     }
 
-    // Check the caller before storing anything; act() checks again under the room lock.
+    // Every check runs before anything is stored; act() checks again under the room lock.
     const snap = await loadRoom(code);
     if (!snap) return fail("No room with that code.", 404);
     const { player } = whoIs(snap, token);
-    if (!player) return fail("You are not in this room.", 401);
-    if (snap.room.status !== `r${round}_draw`) return fail("This round is not taking panels any more.", 409);
+    if (!player || player.is_bot) return fail("You are not in this room.", 401);
+    const { room } = snap;
+    if (room.status !== `r${round}_draw`) return fail("This round is not taking panels any more.", 409);
+    if (room.round_deadline_at && Date.now() > room.round_deadline_at.getTime() + GRACE_SECONDS * 1000) return fail("Time ran out for this round.", 409);
+    if (snap.subs.some((x) => x.round === round && x.player_id === player.id)) return fail("You already locked in this round.", 409);
+    if (body?.whiteCardId && !player.hand_ids.includes(body.whiteCardId as string)) return fail("That card is not in your hand.");
 
+    // One fixed key per player per round (both parts of it come from the player's id), so a retried LOCK IN
+    // overwrites its own sketch instead of piling up new objects.
     let sketchKey: string | null = null;
     if (sketch) {
-      sketchKey = `sketches/${snap.room.match_id}/r${round}-${player.id.slice(0, 8)}-${crypto.randomUUID().slice(0, 8)}.${sketch.ext}`;
+      sketchKey = `sketches/${room.match_id}/r${round}-${player.id.slice(0, 8)}-${player.id.slice(-8)}.${sketch.ext}`;
       await putObject(sketchKey, sketch.body, sketch.type);
     }
     await act(code, token, { type: "submit", round, whiteCardId: (body?.whiteCardId as string | null) ?? null, bubble, sketchKey });

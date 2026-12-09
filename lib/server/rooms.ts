@@ -32,6 +32,8 @@ import type { Scores } from "@/lib/types";
 export const GRACE_SECONDS = 6; // after the draw clock, how long late LOCK INs are still accepted
 export const REVEAL_SECONDS: Record<RoomMode, number> = { "1v1": 40, party: 30 };
 const LEASE_SECONDS = 75; // longer than the 60-second function limit
+/** How many leases one paid step (a round's render, or the publish) may take before the room gives up. */
+export const PRESS_ATTEMPTS = 4;
 const QUICK_LOBBY_SECONDS = 90;
 const COLORS = ["#ff3d8b", "#37d6f2", "#ffc62e", "#2fd17c", "#f6851b", "#b98cff", "#ff4b3a"];
 const BOT_NAMES = ["INKBOT 3000", "ROBO-DOODLE", "SCRIBBLE-TRON", "AUTO-PENCIL", "THE PLOTTER"];
@@ -64,6 +66,8 @@ export interface RoomRow {
   vote_deadline_at: Date | null;
   bot_at: Date | null;
   lock_until: Date | null;
+  lock_token: string | null;
+  press_attempts: number;
   created_at: Date;
 }
 
@@ -255,7 +259,7 @@ async function startRound(db: Db, snap: Snapshot, round: 1 | 2): Promise<void> {
   }
   await db.query(
     `update public.rooms set status = $2, black_card_id = coalesce(black_card_id, $3), round_deadline_at = now() + make_interval(secs => $4),
-       vote_deadline_at = null, bot_at = null, lock_until = null, updated_at = now() where code = $1`,
+       vote_deadline_at = null, bot_at = null, lock_until = null, lock_token = null, press_attempts = 0, updated_at = now() where code = $1`,
     [snap.room.code, `r${round}_draw`, round === 1 ? drawBlack(1).id : null, SLAM_SECONDS + DRAW_SECONDS],
   );
 }
@@ -270,7 +274,7 @@ async function closeDraw(db: Db, snap: Snapshot, round: 1 | 2): Promise<void> {
       [snap.room.code, round, p.id, p.hand_ids[0] ?? null],
     );
   }
-  await db.query("update public.rooms set status = $2, lock_until = null, updated_at = now() where code = $1", [snap.room.code, `r${round}_render`]);
+  await db.query("update public.rooms set status = $2, lock_until = null, lock_token = null, press_attempts = 0, updated_at = now() where code = $1", [snap.room.code, `r${round}_render`]);
 }
 
 /** Party Mode: count the friends' votes and lock the canon. Ties go to the Critic's score, then the earlier LOCK IN. */
@@ -299,13 +303,13 @@ export async function revealRound(db: Db, room: RoomRow, round: 1 | 2, winner: S
   if (round === 1) {
     await db.query(
       `update public.rooms set status = 'r1_reveal', r1_winner_submission_id = $2, r1_next_prompt = $3, r1_roast = coalesce($4, r1_roast),
-         vote_deadline_at = now() + make_interval(secs => $5), lock_until = null, updated_at = now() where code = $1`,
+         vote_deadline_at = now() + make_interval(secs => $5), lock_until = null, lock_token = null, updated_at = now() where code = $1`,
       [room.code, winner?.id ?? null, winner?.next_prompt ?? NEXT_FALLBACK, roast ?? null, reveal],
     );
   } else {
     await db.query(
       `update public.rooms set status = 'r2_reveal', r2_winner_submission_id = $2, r2_roast = coalesce($3, r2_roast),
-         vote_deadline_at = now() + make_interval(secs => $4), lock_until = null, updated_at = now() where code = $1`,
+         vote_deadline_at = now() + make_interval(secs => $4), lock_until = null, lock_token = null, updated_at = now() where code = $1`,
       [room.code, winner?.id ?? null, roast ?? null, reveal],
     );
   }
@@ -314,7 +318,7 @@ export async function revealRound(db: Db, room: RoomRow, round: 1 | 2, winner: S
 /** Leave the reveal: Round 1 opens Round 2; Round 2 hands over to the comic press. */
 async function closeReveal(db: Db, snap: Snapshot, round: 1 | 2): Promise<void> {
   if (round === 1) return startRound(db, snap, 2);
-  await db.query("update public.rooms set status = 'publishing', lock_until = null, updated_at = now() where code = $1", [snap.room.code]);
+  await db.query("update public.rooms set status = 'publishing', lock_until = null, lock_token = null, press_attempts = 0, updated_at = now() where code = $1", [snap.room.code]);
 }
 
 /** Which time- or count-based step is due now, if any. */
@@ -412,6 +416,7 @@ export async function act(code: string, token: string | null, action: { type: "s
         if (!player || player.is_bot) throw new RoomError("Only players can vote.", 403);
         const target = panelsOf(snap, round).find((x) => x.id === action.submissionId);
         if (!target) throw new RoomError("That panel is not in this vote.", 400);
+        if (past(room.vote_deadline_at)) throw new RoomError("Voting is closed.", 409);
         if (target.player_id === player.id) throw new RoomError("No voting for your own panel.", 403);
         await db.query(
           `insert into public.room_votes (room_code, round, voter_player_id, submission_id) values ($1, $2, $3, $4)
@@ -441,17 +446,34 @@ export async function act(code: string, token: string | null, action: { type: "s
 
 // --- leases for the paid steps ------------------------------------------------------------------------------
 
-/** Take the render or publish lease for a room in `statuses`. Null when another request holds it or the room moved on. */
-export async function takeLease(code: string, statuses: RoomStatus[]): Promise<RoomRow | null> {
-  const [room] = await sql<RoomRow>(
-    `update public.rooms set lock_until = now() + make_interval(secs => $3), updated_at = now()
-     where code = $1 and status = any($2::text[]) and (lock_until is null or lock_until < now()) returning *`,
-    [code, statuses, LEASE_SECONDS],
+/**
+ * Take the render or publish lease for a room in `statuses`: a fresh lock_token that every write of the paid work
+ * must still hold. Null when another request holds the lease or the room moved on. After PRESS_ATTEMPTS leases the
+ * room stops retrying (and spending) and ends without a comic.
+ */
+export async function takeLease(code: string, statuses: RoomStatus[]): Promise<(RoomRow & { lock_token: string }) | null> {
+  const [room] = await sql<RoomRow & { lock_token: string }>(
+    `update public.rooms set lock_until = now() + make_interval(secs => $3), lock_token = gen_random_uuid(), press_attempts = press_attempts + 1, updated_at = now()
+     where code = $1 and status = any($2::text[]) and (lock_until is null or lock_until < now()) and press_attempts < $4 returning *`,
+    [code, statuses, LEASE_SECONDS, PRESS_ATTEMPTS],
   );
-  return room ?? null;
+  if (room) return room;
+  const [gaveUp] = await sql<{ code: string }>(
+    `update public.rooms set status = 'done', lock_until = null, lock_token = null, updated_at = now()
+     where code = $1 and status = any($2::text[]) and (lock_until is null or lock_until < now()) and press_attempts >= $3 returning code`,
+    [code, statuses, PRESS_ATTEMPTS],
+  );
+  if (gaveUp) console.error(`[room] ${code} gave up after ${PRESS_ATTEMPTS} attempts at ${statuses.join("/")}`);
+  return null;
 }
 
-export const releaseLease = (code: string) => sql("update public.rooms set lock_until = null where code = $1", [code]);
+/** Hand the lease back early, only if this request still holds it. */
+export const releaseLease = (code: string, token: string) => sql("update public.rooms set lock_until = null, lock_token = null where code = $1 and lock_token = $2", [code, token]);
+
+/** Whether `token` still holds the room's lease (checked before saving paid work). */
+export async function holdsLease(code: string, token: string, db: Db | null = null): Promise<boolean> {
+  return (await rows<{ ok: boolean }>(db, "select true as ok from public.rooms where code = $1 and lock_token = $2", [code, token])).length > 0;
+}
 
 export async function touch(playerId: string): Promise<void> {
   await sql("update public.room_players set last_seen_at = now() where id = $1 and last_seen_at < now() - interval '5 seconds'", [playerId]).catch(() => {});

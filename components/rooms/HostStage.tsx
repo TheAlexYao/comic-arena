@@ -256,7 +256,7 @@ export default function HostStage({ code }: { code: string }) {
   } else {
     body = (
       <div className="tvdone">
-        <h1 className="inked">{view.comicId ? "PARTY CHAMPION!" : "PRINTING THE COMIC…"}</h1>
+        <h1 className="inked">{view.comicId ? "PARTY CHAMPION!" : view.status === "done" ? "THE PRESS JAMMED. FINAL SCORES:" : "PRINTING THE COMIC…"}</h1>
         <div className="podium">
           {podium.slice(0, 3).map((p, i) => (
             <div key={p.id} className={`step s${i + 1}`} style={{ "--pc": p.color } as React.CSSProperties}>
@@ -267,6 +267,11 @@ export default function HostStage({ code }: { code: string }) {
             </div>
           ))}
         </div>
+        {view.status === "done" && !view.comicId && (
+          <div className="row">
+            <Link className="gold" href="/party">NEW PARTY</Link>
+          </div>
+        )}
         {view.comicId && (
           <div className="row">
             <QrCode text={`${origin}/comic/${view.comicId}`} label="QR code: open the finished comic" className="tvqr small" />

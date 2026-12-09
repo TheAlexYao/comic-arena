@@ -4,7 +4,7 @@ import { renderPanel, type ImageRef } from "@/lib/server/gemini";
 import { NEXT_FALLBACK, narratorFallback } from "@/lib/narrator";
 import { panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
-import { recordCards } from "@/lib/server/stats";
+import { recordRoundOnce } from "@/lib/server/stats";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult } from "@/lib/types";
 
@@ -194,7 +194,7 @@ export async function POST(req: Request) {
       blindOrder: verdict.blindOrder,
     };
     await putJson(`rounds/${matchId}/r${round}.json`, result);
-    await recordCards([white?.id, rival.card?.id], [winner === "a" ? white?.id : rival.card?.id]);
+    await recordRoundOnce(`quick:${matchId}:r${round}`, [white?.id, rival.card?.id], [winner === "a" ? white?.id : rival.card?.id]);
     console.info(`[round] ${matchId} r${round} timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} rivalFreestyle=${!rival.card} blind=${verdict.blindOrder} degraded=${degraded.join(",") || "none"}`);
     return result;
   };

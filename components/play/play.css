@@ -28,6 +28,8 @@
 /* the two turn steps share one stage; the hidden one stays mounted so the sketch survives a trip back to the cards */
 .play [hidden] { display: none !important; }
 .play .bar > .ctl.compact { display: none; }
+.play .navlink { order: 9; padding: 8px 12px 7px; border-radius: 18px; background: var(--taste-white); color: var(--taste-ink); border: 3px solid var(--taste-ink); box-shadow: 0 4px 0 rgba(26,14,44,.3); font: 400 15px/1 var(--taste-display); letter-spacing: .05em; text-decoration: none; white-space: nowrap; }
+.play .navlink:hover { background: var(--taste-ink); color: var(--taste-sun); }
 .play.on-draw { padding-bottom: 12px; }
 .play .step { position: relative; z-index: 2; max-width: 1240px; margin: 6px auto 0; }
 
@@ -100,6 +102,8 @@
 .play .ref { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
 .play .inplay { padding-top: 14px; }
 .play .inplay .wcard { min-height: 150px; }
+/* live win-rate badge, shown only once a card has enough plays across every mode */
+.play .wcard .winrate { position: absolute; left: 10px; bottom: -13px; padding: 4px 8px 3px; background: var(--taste-ink); color: var(--taste-green); border: 2px solid var(--taste-green); border-radius: 7px; font: 700 10px/1 var(--taste-mono); letter-spacing: .1em; transform: rotate(-2deg); }
 .play .freestyle-badge { display: grid; gap: 6px; padding: 16px; background: var(--taste-pink); color: var(--taste-white); border: 4px solid var(--taste-ink); border-radius: 12px; box-shadow: 6px 6px 0 var(--taste-ink); transform: rotate(-1.5deg); }
 .play .freestyle-badge b { font: 400 28px/1 var(--taste-display); letter-spacing: .05em; -webkit-text-stroke: .2em var(--taste-ink); paint-order: stroke fill; }
 .play .freestyle-badge span { font: 600 14px/18px var(--taste-sans); }
@@ -319,6 +323,8 @@
   .play .bar > .ctl { display: none; }
   .play .bar > .ctl.compact { display: flex; }
   .play .bar > .ctl.compact button { height: 28px; padding: 0 8px; font-size: 9px; }
+  .play .navlink { padding: 6px 8px 5px; font-size: 12px; border-width: 2px; box-shadow: 0 3px 0 rgba(26,14,44,.3); }
+  .play.on-draw .navlink, .play.on-slam .navlink, .play.on-twist .navlink { display: none; }
 
   /* Step 1 */
   .play .pick { gap: 12px; margin-top: 4px; }
@@ -346,6 +352,8 @@
   .play .wcard .sticker { right: -6px; top: -12px; width: 46px; height: 46px; }
   .play .wcard .txt { padding: 7px 82px 9px 10px; font-size: 15px; line-height: 1.25; }
   .play .wcard .picked { left: auto; right: 10px; bottom: 8px; font-size: 12px; transform: rotate(-3deg); }
+  .play .wcard .winrate { left: auto; right: 10px; bottom: auto; top: 31px; padding: 3px 6px 2px; font-size: 9px; }
+  .play .wcard[aria-pressed="true"] .winrate { display: none; }
   .play .pick-actions { position: sticky; bottom: 8px; z-index: 4; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
   .play .pick-actions .freestyle { height: 56px; padding: 0 8px; font-size: 15px; line-height: 1.1; white-space: normal; text-align: center; border-width: 3px; box-shadow: 0 5px 0 var(--taste-ink); }
   .play .pick-actions .go { height: 56px; padding: 0 8px; font-size: 22px; }

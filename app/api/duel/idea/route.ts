@@ -1,20 +1,23 @@
 import { findBlack, findWhite } from "@/lib/deck";
 import { NEXT_FALLBACK } from "@/lib/narrator";
+import { ROOM_CODE } from "@/lib/rooms";
 import { suggestBubble } from "@/lib/server/comedy";
+import { hasDb } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
-import { clientIp, takeIdea } from "@/lib/server/rate-limit";
+import { clientIp, takeIdea, tooMany } from "@/lib/server/rate-limit";
+import { fillOf, loadRoom, roundCard } from "@/lib/server/rooms";
 import { getJson } from "@/lib/server/storage";
 import type { RoundResult } from "@/lib/types";
 
 // The optional ✨ IDEA chip on Step 2: one deadpan speech bubble the player can keep, edit or ignore.
-// The client sends only card ids (and, in Round 2, its match id); the server looks up every word of the prompt.
+// The client sends only card ids and a match id or room code; the server looks up every word of the prompt.
 export const maxDuration = 15;
 
 const MATCH_ID = /^[a-z0-9-]{8,40}$/;
 const bad = (message: string, status = 400) => Response.json({ error: message }, { status });
 
 export async function POST(req: Request) {
-  const body = (await req.json().catch(() => null)) as { round?: unknown; blackCardId?: unknown; whiteCardId?: unknown; matchId?: unknown } | null;
+  const body = (await req.json().catch(() => null)) as { round?: unknown; blackCardId?: unknown; whiteCardId?: unknown; matchId?: unknown; roomCode?: unknown } | null;
   if (!body) return bad("Send JSON.");
   const round = body.round === 2 ? 2 : body.round === 1 ? 1 : null;
   if (!round) return bad("Missing round.");
@@ -24,7 +27,19 @@ export async function POST(req: Request) {
 
   let card: string;
   let panelOne: string | null = null;
-  if (round === 1) {
+  if (typeof body.roomCode === "string") {
+    // 1V1 and Party Mode: both rounds' lines live on the room row.
+    if (!ROOM_CODE.test(body.roomCode) || !hasDb()) return bad("Unknown room.");
+    const snap = await loadRoom(body.roomCode);
+    if (!snap) return bad("Unknown room.", 404);
+    card = roundCard(snap.room, round);
+    if (!card) return bad("This room has no card yet.", 409);
+    if (round === 2) {
+      const canon = snap.subs.find((s) => s.id === snap.room.r1_winner_submission_id);
+      if (!canon) return bad("Round 1 is not finished yet.", 409);
+      panelOne = panelStory(roundCard(snap.room, 1), fillOf(canon));
+    }
+  } else if (round === 1) {
     const black = typeof body.blackCardId === "string" ? findBlack(body.blackCardId, 1) : undefined;
     if (!black) return bad("Unknown Black Card.");
     card = black.text;
@@ -39,13 +54,8 @@ export async function POST(req: Request) {
     panelOne = panelStory(r1.blackCard, canon.whiteCard);
   }
 
-  const budget = takeIdea(clientIp(req));
-  if (!budget.ok) {
-    return Response.json(
-      { error: "The idea department is on a smoke break. Write your own for now." },
-      { status: 429, headers: { "retry-after": String(budget.retryAfterSec) } },
-    );
-  }
+  const budget = await takeIdea(clientIp(req));
+  if (!budget.ok) return tooMany(budget, "The idea department is on a smoke break. Write your own for now.");
 
   const t0 = Date.now();
   const idea = await suggestBubble({ card, fill: white?.text ?? null, panelOne });

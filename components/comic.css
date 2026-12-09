@@ -38,6 +38,9 @@
 .comic .cuts { margin-top: 34px; }
 .comic .cuts h2 { margin: 0 0 12px; font: 400 28px/1 var(--taste-display); letter-spacing: .04em; color: var(--taste-white); -webkit-text-stroke: .18em var(--taste-ink); paint-order: stroke fill; transform: rotate(-2deg); }
 .comic .page.small { max-width: 820px; }
+.comic .page.small.many { max-width: none; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); }
+.comic .gallerylink { height: 38px; font-size: 15px; }
+.comic .score.podium { flex-wrap: wrap; }
 .comic .page.small .pn { --narr-size: clamp(11px, 1.1vw, 13px); }
 .comic .roast { max-width: 820px; font: 600 15px/21px var(--taste-sans); color: #e6ddf7; }
 @media (max-width: 720px) {

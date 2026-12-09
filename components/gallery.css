@@ -1,0 +1,25 @@
+/* The public comic gallery: a magazine grid of published strips, on the comic page's night background. */
+.gallery .ribbon { margin: 0; }
+.gallery .gnav { display: flex; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.gallery .gnav .slabbtn { height: 38px; font-size: 15px; }
+.gallery .empty { margin-top: 40px; font: 600 18px/26px var(--taste-sans); color: #e6ddf7; }
+.gallery .ggrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 520px), 1fr)); gap: 26px; margin-top: 18px; }
+.gallery .gcard { transform: rotate(var(--r, -.6deg)); transition: transform 220ms var(--taste-pop); }
+.gallery .gcard:nth-child(even) { --r: .7deg; }
+.gallery .gcard:hover { transform: rotate(0) translateY(-4px); }
+.gallery .glink { display: block; color: inherit; text-decoration: none; }
+.gallery .gtop { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; }
+.gallery .mode { padding: 5px 10px 4px; border: 3px solid var(--taste-ink); border-radius: 8px; font: 400 15px/1 var(--taste-display); letter-spacing: .05em; color: var(--taste-ink); background: var(--taste-sun); box-shadow: 0 3px 0 var(--taste-ink); }
+.gallery .m-1v1 { background: var(--taste-cyan); }
+.gallery .m-party { background: var(--taste-pink); color: var(--taste-white); }
+.gallery .winner { padding: 6px 12px 4px; background: var(--taste-white); color: var(--taste-ink); border: 3px solid var(--taste-ink); font: 400 16px/1 var(--taste-display); letter-spacing: .04em; transform: skewX(-8deg); box-shadow: 4px 4px 0 var(--taste-pink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 70%; }
+.gallery .page { gap: 8px; padding: 8px; }
+.gallery .pn { --narr-size: clamp(10px, 1vw, 12px); }
+.gallery .lastword { margin: 10px 0 0; font: 600 14px/19px var(--taste-sans); color: #e6ddf7; }
+.gallery .lastword b { font: 700 11px/1 var(--taste-mono); letter-spacing: .1em; color: var(--taste-sun); }
+.gallery .cta { display: inline-block; margin-top: 8px; font: 400 16px/1 var(--taste-display); letter-spacing: .05em; color: var(--taste-sun); }
+.gallery .glink:hover .cta { text-decoration: underline; }
+@media (max-width: 720px) {
+  .gallery .gnav { margin-left: 0; }
+  .gallery .page { grid-template-columns: 1fr 1fr; }
+}

@@ -5,7 +5,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { music, sfx } from "@/lib/client/audio";
 import { reducedMotion } from "@/lib/client/shapes";
 import SoundControls from "./SoundControls";
-import ModeModal from "./ModeModal";
 import "./title.css";
 
 const P = (n: string) => `/assets/panels/${n}`;
@@ -14,15 +13,12 @@ const RIGHT = ["05-alien-coffee.jpg", "02-raccoon-magnet.jpg", "03-raccoon-pigeo
 const REEL = ["01-raccoon-jetpack.jpg", "04-knight-toaster.jpg", "05-alien-coffee.jpg", "06-grandma-yarn.jpg", "03-raccoon-pigeons.jpg", "07-raccoon-leafblower.jpg"].map(P);
 const TILT = [-3, 3, -2, 3, -3, 2];
 
-type Mode = "1v1" | "party";
-
 export default function TitleScreen() {
   const router = useRouter();
   const stage = useRef<HTMLDivElement>(null);
   const wipe = useRef<HTMLDivElement>(null);
   const timers = useRef<number[]>([]);
   const [frame, setFrame] = useState(1);
-  const [modal, setModal] = useState<Mode | null>(null);
   const [leaving, setLeaving] = useState(false);
 
   const later = (ms: number, fn: () => void) => timers.current.push(window.setTimeout(fn, ms));
@@ -51,15 +47,15 @@ export default function TitleScreen() {
   useEffect(() => {
     music.use("title");
     boot(false);
-    router.prefetch("/play");
+    ["/play", "/1v1", "/party"].forEach((p) => router.prefetch(p));
     const t = timers.current;
     return () => t.forEach(clearTimeout);
   }, [boot, router]);
 
-  const quickPlay = async () => {
+  // Every slab leaves with the same comic-slash wipe: Quick Play to /play, 1V1 to /1v1, Party Mode to /party.
+  const go = async (path: string) => {
     if (leaving) return;
     setLeaving(true);
-    setModal(null);
     sfx("select");
     sfx("whoosh");
     music.use("sketch");
@@ -70,7 +66,7 @@ export default function TitleScreen() {
         fill: "forwards",
       }).finished;
     }
-    router.push("/play");
+    router.push(path);
   };
 
   const onSlabKey = (e: React.KeyboardEvent<HTMLButtonElement>) => {
@@ -107,13 +103,13 @@ export default function TitleScreen() {
                 <img src="/assets/brand/logo-comic-arena.png" alt="Comic Arena" draggable={false} />
               </h1>
               <nav className="slabs" aria-label="Game modes">
-                <button type="button" className="slab primary" style={{ "--i": 0 } as React.CSSProperties} onClick={quickPlay} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
+                <button type="button" className="slab primary" style={{ "--i": 0 } as React.CSSProperties} onClick={() => go("/play")} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
                   QUICK PLAY
                 </button>
-                <button type="button" className="slab" style={{ "--i": 1 } as React.CSSProperties} onClick={() => { sfx("select"); setModal("1v1"); }} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
+                <button type="button" className="slab" style={{ "--i": 1 } as React.CSSProperties} onClick={() => go("/1v1")} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
                   1V1
                 </button>
-                <button type="button" className="slab" style={{ "--i": 2 } as React.CSSProperties} onClick={() => { sfx("select"); setModal("party"); }} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
+                <button type="button" className="slab" style={{ "--i": 2 } as React.CSSProperties} onClick={() => go("/party")} onPointerEnter={() => sfx("hover")} onKeyDown={onSlabKey}>
                   PARTY MODE
                 </button>
               </nav>
@@ -133,7 +129,6 @@ export default function TitleScreen() {
       </div>
       <div className="wipe" ref={wipe} />
       <SoundControls onReplay={() => boot(true)} />
-      {modal && <ModeModal mode={modal} onClose={() => setModal(null)} onQuickPlay={quickPlay} />}
     </main>
   );
 }

@@ -54,7 +54,7 @@ function Panel({ p, n, on, beat, typed, cut }: { p: PanelResult; n: number; on?:
       <NarratorBox text={p.narrator} on={on && beat === "narr"} typed={on && beat === "narr" ? typed : undefined} />
       <div className="pic">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={p.imageUrl} alt={`Panel ${n} by ${p.who === "YOU" ? "the player" : "the AI Rival"}${p.bubble ? `: "${p.bubble}"` : ""}`} />
+        <img src={p.imageUrl} alt={`Panel ${n} by ${p.who === "YOU" ? "the player" : p.who === "AI RIVAL" ? "the AI Rival" : p.who}${p.bubble ? `: "${p.bubble}"` : ""}`} />
         <b className="n">{n}</b>
         <span className="by">{p.who}</span>
         {cut && <span className="cutstamp">CUT!</span>}
@@ -210,7 +210,8 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
   };
 
   const { you, rival } = comic.finalScore;
-  const headline = comic.champion === "you" ? "YOU WIN!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!";
+  const headline = comic.winnerLabel ?? (comic.champion === "you" ? "YOU WIN!" : comic.champion === "rival" ? "AI RIVAL WINS!" : "DEAD HEAT!");
+  const again = comic.mode === "1v1" ? "/1v1" : comic.mode === "party" ? "/party" : "/play";
   const line = playing >= 0 ? comic.canon[playing] : null;
 
   return (
@@ -222,7 +223,12 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
             <img src="/assets/brand/logo-comic-arena.png" alt="Comic Arena" />
           </Link>
           <span className="ribbon">{headline}</span>
-          <span className="score"><b>YOU {you}</b><i>RIVAL {rival}</i></span>
+          {comic.podium ? (
+            <span className="score podium">{comic.podium.slice(0, 3).map((p, i) => (i === 0 ? <b key={i}>{p.name} {p.score}</b> : <i key={i}>{p.name} {p.score}</i>))}</span>
+          ) : (
+            <span className="score"><b>YOU {you}</b><i>RIVAL {rival}</i></span>
+          )}
+          <Link href="/gallery" className="slabbtn gallerylink" onClick={() => sfx("select")}>GALLERY</Link>
         </header>
 
         <div className={`page${playing >= 0 ? " playing" : ""}`}>
@@ -238,17 +244,17 @@ export default function ComicStrip({ comic }: { comic: ComicRecord }) {
         <div className="row">
           <button type="button" className="gold go" onClick={play}>{playing >= 0 ? "STOP THE STRIP" : "PLAY THE STRIP"}</button>
           <button type="button" className={`slabbtn${peek ? " done" : ""}`} aria-pressed={peek} onClick={() => { sfx("flip"); setPeek(!peek); }}>
-            {peek ? "HIDE CUT PANELS" : "PEEK 2 CUT PANELS"}
+            {peek ? "HIDE CUT PANELS" : `PEEK ${comic.cut.length} CUT PANEL${comic.cut.length === 1 ? "" : "S"}`}
           </button>
           <button type="button" className={`slabbtn${done === "copy" ? " done" : ""}`} onClick={copy}>{done === "copy" ? "LINK COPIED!" : "COPY SHARE LINK"}</button>
           <button type="button" className={`slabbtn${done === "png" ? " done" : ""}`} onClick={download}>{done === "png" ? "PNG SAVED!" : done === "png-fail" ? "TRY AGAIN" : "DOWNLOAD PNG"}</button>
-          <Link href="/play" className="slabbtn rematch" onClick={() => sfx("select")}>REMATCH</Link>
+          <Link href={again} className="slabbtn rematch" onClick={() => sfx("select")}>{comic.mode === "party" ? "NEW PARTY" : "REMATCH"}</Link>
         </div>
 
         {peek && (
           <section className="cuts" aria-label="The two panels that were cut">
             <h2>THE CUTTING ROOM FLOOR</h2>
-            <div className="page small">
+            <div className={`page small${comic.cut.length > 2 ? " many" : ""}`}>
               {comic.cut.map((p, i) => <Panel key={i} p={p} n={i + 1} cut />)}
             </div>
             <p className="roast">Round 1 roast: {comic.roasts[0]}</p>

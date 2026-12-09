@@ -4,6 +4,7 @@ import { renderPanel, type ImageRef } from "@/lib/server/gemini";
 import { NEXT_FALLBACK, narratorFallback } from "@/lib/narrator";
 import { panelStory, panelPrompt } from "@/lib/server/prompts";
 import { clientIp, refundRound, takeRound } from "@/lib/server/rate-limit";
+import { recordCards } from "@/lib/server/stats";
 import { getJson, putJson, putMedia, readMediaUrl } from "@/lib/server/storage";
 import type { PanelResult, RoundResult } from "@/lib/types";
 
@@ -92,7 +93,7 @@ export async function POST(req: Request) {
   }
 
   const ip = clientIp(req);
-  const budget = takeRound(ip);
+  const budget = await takeRound(ip);
   if (!budget.ok) {
     return Response.json(
       { error: `The presses need a breather. You can play another round in about ${Math.ceil(budget.retryAfterSec / 60)} min.` },
@@ -193,6 +194,7 @@ export async function POST(req: Request) {
       blindOrder: verdict.blindOrder,
     };
     await putJson(`rounds/${matchId}/r${round}.json`, result);
+    await recordCards([white?.id, rival.card?.id], [winner === "a" ? white?.id : rival.card?.id]);
     console.info(`[round] ${matchId} r${round} timings=${JSON.stringify(timings)} models=${JSON.stringify(models)} rivalFreestyle=${!rival.card} blind=${verdict.blindOrder} degraded=${degraded.join(",") || "none"}`);
     return result;
   };
@@ -213,7 +215,7 @@ export async function POST(req: Request) {
       try {
         write(JSON.stringify(await play()));
       } catch (e) {
-        refundRound(ip);
+        void refundRound(ip);
         console.error("[round] failed:", (e as Error).message);
         write(JSON.stringify({ error: "The printing press jammed while inking your panel. Hit TRY AGAIN." }));
       } finally {

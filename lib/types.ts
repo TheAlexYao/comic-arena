@@ -49,4 +49,23 @@ export interface ComicRecord {
   lastWord?: string; // the Critic's sign-off on the two published canon panels only
   finalScore: { you: number; rival: number };
   champion: "you" | "rival" | "tie";
+  mode?: ComicMode; // strips stored before multiplayer are Quick Play
+  winnerLabel?: string; // 1V1 and Party Mode: the headline ribbon ("CAPTAIN TOAST WINS!")
+  podium?: { name: string; color: string; score: number }[]; // 1V1 and Party Mode final standings, best first
+}
+
+export type ComicMode = "quick" | "1v1" | "party";
+
+/** One strip in the public gallery (public.published_comics). */
+export interface GalleryComic {
+  id: string;
+  mode: ComicMode;
+  blackCard: string;
+  panel1Url: string;
+  panel2Url: string;
+  narrator1: string;
+  narrator2: string;
+  winnerLabel: string;
+  roast: string;
+  createdAt: string;
 }

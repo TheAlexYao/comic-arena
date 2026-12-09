@@ -1,16 +1,52 @@
 import "server-only";
 import { panelCaption } from "@/lib/narrator";
 import { stripClosing } from "@/lib/server/comedy";
+import { hasDb, sql } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
 import { getJson, putJson, readMediaUrl } from "@/lib/server/storage";
-import type { ComicRecord, PanelResult, RoundResult } from "@/lib/types";
+import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult } from "@/lib/types";
 
 export const COMIC_ID = /^[a-z0-9-]{8,40}$/;
 
 /** Panels stored before the yellow Narrator Caption Box existed get a caption built from their card and fill. */
 const captioned = (p: PanelResult, card: string | null | undefined): PanelResult => ({ ...p, narrator: panelCaption(p, card) });
 
-/** Build the shareable 2-panel strip from the two stored round results and save it to S3. */
+/** The Critic's one-line sign-off, looking only at the two canon panels, so it never mentions a cut panel. */
+export async function lastWordFor(blackCard: string, twistCard: string, canon: PanelResult[]) {
+  const images = await Promise.all(canon.map((p) => readMediaUrl(p.imageUrl).catch(() => null)));
+  return stripClosing({
+    blackCard,
+    p1: { story: `${panelStory(blackCard, canon[0].whiteCard, "Panel 1")} (Narrator caption: ${canon[0].narrator})`, bubble: canon[0].bubble, image: images[0] },
+    p2: { story: `${panelStory(twistCard, canon[1].whiteCard, "Panel 2")} (Narrator caption: ${canon[1].narrator})`, bubble: canon[1].bubble, image: images[1] },
+  });
+}
+
+/** Save a finished strip: the full record in S3 (read by /comic/<id>) and one row in the public gallery. */
+export async function saveComic(comic: ComicRecord): Promise<void> {
+  await putJson(`comics/${comic.id}.json`, comic);
+  if (!hasDb()) return;
+  try {
+    await sql(
+      `insert into public.published_comics (id, mode, black_card, panel1_url, panel2_url, narrator1, narrator2, winner_label, roast)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing`,
+      [
+        comic.id,
+        comic.mode ?? "quick",
+        comic.blackCard,
+        comic.canon[0].imageUrl,
+        comic.canon[1].imageUrl,
+        comic.canon[0].narrator,
+        comic.canon[1].narrator,
+        comic.winnerLabel ?? (comic.champion === "you" ? "PLAYER WINS" : comic.champion === "rival" ? "AI RIVAL WINS" : "DEAD HEAT"),
+        comic.lastWord ?? comic.roasts[comic.roasts.length - 1] ?? "",
+      ],
+    );
+  } catch (e) {
+    console.warn(`[comic] ${comic.id} saved, but the gallery row failed: ${(e as Error).message}`);
+  }
+}
+
+/** Build the shareable 2-panel strip from the two stored Quick Play round results and publish it. */
 export async function publishComic(matchId: string): Promise<ComicRecord | null> {
   const [r1, r2] = await Promise.all([getJson<RoundResult>(`rounds/${matchId}/r1.json`), getJson<RoundResult>(`rounds/${matchId}/r2.json`)]);
   if (!r1 || !r2) return null;
@@ -18,13 +54,7 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
   const canon = [captioned(r1[r1.winner], r1.blackCard), captioned(r2[r2.winner], r2.twistCard)];
   const you = r1.a.scores.total + Math.round(r2.a.scores.total * r2.multiplier);
   const rival = r1.b.scores.total + Math.round(r2.b.scores.total * r2.multiplier);
-  // The Critic signs off looking only at the two canon panels, so the line never mentions a cut panel.
-  const images = await Promise.all(canon.map((p) => readMediaUrl(p.imageUrl).catch(() => null)));
-  const sign = await stripClosing({
-    blackCard: r1.blackCard,
-    p1: { story: `${panelStory(r1.blackCard, canon[0].whiteCard, "Panel 1")} (Narrator caption: ${canon[0].narrator})`, bubble: canon[0].bubble, image: images[0] },
-    p2: { story: `${panelStory(r2.twistCard ?? "", canon[1].whiteCard, "Panel 2")} (Narrator caption: ${canon[1].narrator})`, bubble: canon[1].bubble, image: images[1] },
-  });
+  const sign = await lastWordFor(r1.blackCard, r2.twistCard ?? "", canon);
   const comic: ComicRecord = {
     id: matchId,
     createdAt: new Date().toISOString(),
@@ -36,9 +66,10 @@ export async function publishComic(matchId: string): Promise<ComicRecord | null>
     lastWord: sign.text,
     finalScore: { you, rival },
     champion: you > rival ? "you" : rival > you ? "rival" : "tie",
+    mode: "quick",
   };
   console.info(`[comic] ${matchId} lastWord=${sign.degraded ? "fallback" : "critic"} model=${sign.model ?? "canned"}`);
-  await putJson(`comics/${matchId}.json`, comic);
+  await saveComic(comic);
   return comic;
 }
 
@@ -48,5 +79,35 @@ export async function getComic(id: string): Promise<ComicRecord | null> {
   if (!comic) return null;
   // Older strips have no captions: panel 1 (canon and cut) filled the Black Card, panel 2 the Twist Card.
   const cards = [comic.blackCard, comic.twistCard];
-  return { ...comic, canon: comic.canon.map((p, i) => captioned(p, cards[i])), cut: comic.cut.map((p, i) => captioned(p, cards[i])) };
+  const cutCard = (i: number) => (comic.mode && comic.mode !== "quick" ? undefined : cards[i]);
+  return { ...comic, canon: comic.canon.map((p, i) => captioned(p, cards[i])), cut: comic.cut.map((p, i) => (p.narrator ? p : captioned(p, cutCard(i)))) };
+}
+
+/** The newest published strips for the gallery, from Postgres. Empty without a backend. */
+export async function recentComics(limit = 24): Promise<GalleryComic[]> {
+  if (!hasDb()) return [];
+  const rows = await sql<{
+    id: string;
+    mode: ComicMode;
+    black_card: string;
+    panel1_url: string;
+    panel2_url: string;
+    narrator1: string;
+    narrator2: string;
+    winner_label: string;
+    roast: string;
+    created_at: Date;
+  }>("select * from public.published_comics order by created_at desc limit $1", [limit]);
+  return rows.map((r) => ({
+    id: r.id,
+    mode: r.mode,
+    blackCard: r.black_card,
+    panel1Url: r.panel1_url,
+    panel2Url: r.panel2_url,
+    narrator1: r.narrator1,
+    narrator2: r.narrator2,
+    winnerLabel: r.winner_label,
+    roast: r.roast,
+    createdAt: r.created_at.toISOString(),
+  }));
 }

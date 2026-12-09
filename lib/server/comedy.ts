@@ -335,6 +335,86 @@ export async function judge(opts: { card: string; panelOne: string | null; round
 }
 
 // ---------------------------------------------------------------------------------------------------------
+// 3b. The blind Comic Critic for multiplayer rooms (1V1 between two people, or 2 to 6 Party Mode panels)
+
+export interface RoomVerdict {
+  scores: Scores[]; // in the order the entries were given
+  narrators: (string | null)[];
+  nextPrompts: string[] | null; // Round 1 only
+  crowdLines: (string | null)[]; // Party Mode: the line the Critic says if the friends vote that panel the winner
+  roast: string;
+  model: string | null;
+  degraded: boolean;
+}
+
+const CROWD_RULE =
+  "crowdLine: for each entry, one dry sentence of at most 16 words the Critic says to the room if the friends vote that panel the winner. It calls out one specific drawn detail in that panel, never says entry, player or AI, no puns.";
+
+/**
+ * Judges 2 to 6 panels blind in one reply: the entries are shuffled, nothing says who drew any of them, and every
+ * score and line is mapped back to the order given. Party Mode also asks for each panel's crowd line.
+ */
+export async function judgeRoom(opts: { card: string; panelOne: string | null; round: 1 | 2; entries: CriticEntry[]; crowd: boolean; deadlineMs?: number }): Promise<RoomVerdict> {
+  const { card, panelOne, round, entries, crowd, deadlineMs } = opts;
+  const n = entries.length;
+  const continuation = round === 1;
+  const order = entries.map((_, i) => i).sort(() => Math.random() - 0.5); // order[k] = which entry the Critic sees as ENTRY k+1
+  const setup = panelOne
+    ? `Round 2, the final panel. Panel 1 of the strip (the same for every entry) showed: "${panelOne}". Each entry is a Panel 2 that fills this narrator continuation: "${card}".`
+    : `Round 1. Each entry fills this card: "${card}".`;
+  const briefs = order
+    .map((i, k) => {
+      const e = entries[i];
+      return `ENTRY ${k + 1}: "${judgeLine(card, e.fill)}". The blank is filled by ${e.fill ? `the card "${e.fill}"` : "the entry's own drawn idea"}. Speech bubble: ${e.bubble ? `"${e.bubble}"` : "none (a silent panel)"}.`;
+    })
+    .join("\n");
+  const item = `{"visual":n,"comedy":n,"fit":n,"narrator":"..."${continuation ? ',"nextPrompt":"... _____ ..."' : ""}${crowd ? ',"crowdLine":"..."' : ""}}`;
+  const shape = `{"entries":[${Array.from({ length: n }, () => item).join(",")}],"roast":"..."}`;
+  const roastRule =
+    n === 2
+      ? ROAST_RULE
+      : `Roast: exactly two short sentences, 35 words maximum in total, in the voice of a weary, razor-sharp magazine cartoon editor, each nailing one specific drawn detail in a different panel. Refer to panels only by what is drawn in them, never as "entry", a player, a person or an AI. Precise and dry, never cruel, no puns.`;
+  const captionRule = CAPTION_RULE.replace("Narrator captions (narrator1, narrator2): for each entry", "narrator: for each entry");
+  const nextRule = CONTINUATION_RULE.replace("Round 2 setups (nextPrompt1, nextPrompt2): for each entry", "nextPrompt: for each entry");
+  type Item = { visual?: unknown; comedy?: unknown; fit?: unknown; narrator?: unknown; nextPrompt?: unknown; crowdLine?: unknown };
+  const out = await think(
+    { ...JUDGE_PLAN, label: `critic-room-${n}`, timeouts: { main: n > 2 ? 22_000 : 15_000, fast: 10_000, bedrock: 10_000 }, deadlineMs: 30_000, maxTokens: 300 + 220 * n },
+    `You are the Comic Critic, a tuxedo-cat comics editor with impeccable taste and sharp, dry editorial wit. You judge a PG-13 comic battle blind: you do not know who made any entry, so judge only what is actually drawn and written.\n${VOICE}\n${JSON_ONLY}`,
+    [
+      ...order.flatMap((i, k): BrainPart[] => [{ text: `ENTRY ${k + 1}:` }, { image: entries[i].image }]),
+      { text: `${setup}\n${briefs}\n\n${RUBRIC}\n${roastRule}\n${captionRule}${continuation ? `\n${nextRule}` : ""}${crowd ? `\n${CROWD_RULE}` : ""}\nReturn the entries in order, ENTRY 1 first, exactly ${n} of them.\n${JSON_ONLY} ${shape}` },
+    ],
+    (text) => {
+      const j = parseJson<{ entries?: Item[]; roast?: unknown }>(text);
+      if (!Array.isArray(j.entries) || j.entries.length !== n) throw new Error("critic reply has the wrong number of entries");
+      const roast = trimRoast(j.roast);
+      if (!roast) throw new Error("critic reply has no roast");
+      const seen: Item[] = Array(n);
+      order.forEach((i, k) => (seen[i] = j.entries![k]));
+      return {
+        scores: seen.map((e) => toScores(e)),
+        narrators: seen.map((e) => fitLine(e?.narrator, NARRATOR_MAX) || null),
+        nextPrompts: continuation ? seen.map((e) => cleanNextPrompt(e?.nextPrompt)) : null,
+        crowdLines: seen.map((e) => (crowd ? clip(e?.crowdLine, 140) || null : null)),
+        roast,
+      };
+    },
+    deadlineMs,
+  );
+  if (out) return { ...out.value, model: out.model, degraded: false };
+  const guess = (): Scores => toScores({ visual: 26 + Math.floor(Math.random() * 9), comedy: 21 + Math.floor(Math.random() * 9), fit: 15 + Math.floor(Math.random() * 6) });
+  return {
+    scores: entries.map(guess),
+    narrators: entries.map(() => null),
+    nextPrompts: continuation ? entries.map(() => NEXT_FALLBACK) : null,
+    crowdLines: entries.map(() => (crowd ? "The room has spoken, and the room has questionable taste. I approve." : null)),
+    roast: "My reading glasses fogged up, so I judged on pure instinct. Instinct says all of you owe me a nap.",
+    model: null,
+    degraded: true,
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------
 // 4. The Critic's last word on a published strip
 
 const CLOSING_PLAN: Plan = { label: "closing", order: ["main", "fast", "bedrock"], timeouts: { main: 12_000, fast: 6_000, bedrock: 4_000 }, deadlineMs: 16_000, maxTokens: 200 };

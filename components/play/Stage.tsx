@@ -24,6 +24,8 @@ interface Props {
   onNext: () => void;
   nextLabel: string;
   busyNext?: boolean;
+  names?: { a: string; b: string }; // 1V1: the two players' names (defaults to YOU and AI RIVAL)
+  waiting?: string; // 1V1: shown instead of the NEXT button once this player is ready ("WAITING FOR ...")
 }
 
 function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] {
@@ -35,8 +37,9 @@ function hypeLines(bubble: string, card: string | null, round: 1 | 2): string[] 
   ];
 }
 
-function Side({ p, caption, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome }: {
+function Side({ p, name, caption, cls, plateLabel, back, flipped, line, speaking, scoring, mult, outcome }: {
   p: PanelResult | null;
+  name: string;
   caption: string;
   cls: "a" | "b";
   plateLabel: string;
@@ -74,7 +77,7 @@ function Side({ p, caption, cls, plateLabel, back, flipped, line, speaking, scor
   return (
     <div className={`side ${cls}${flipped ? " flipped" : ""}${line !== null ? " said" : ""}${speaking ? " speaking" : ""}${outcome ? ` ${outcome}` : ""}`}>
       <div className="plate">
-        <b>{cls === "a" ? "YOU" : "AI RIVAL"}</b>
+        <b>{name}</b>
         <span>{plateLabel}</span>
       </div>
       <div className="card">
@@ -85,7 +88,7 @@ function Side({ p, caption, cls, plateLabel, back, flipped, line, speaking, scor
             <NarratorBox text={caption} />
             <div className="pic">
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              {p && <img src={p.imageUrl} alt={`${cls === "a" ? "Your" : "AI Rival's"} panel${p.bubble ? `: "${p.bubble}"` : ""}`} />}
+              {p && <img src={p.imageUrl} alt={`${cls === "a" ? "Your" : `${name}'s`} panel${p.bubble ? `: "${p.bubble}"` : ""}`} />}
             </div>
           </div>
         </div>
@@ -119,7 +122,7 @@ function Side({ p, caption, cls, plateLabel, back, flipped, line, speaking, scor
  * The ink-drying desk: plates drop while panels render, then each flips with a whoosh and its speech
  * bubble types out with blips, the Cat Critic types the roast, and the winner gets the knockout.
  */
-export default function Stage({ round, doodle, bubble, whiteCard, result, error, onRetry, onNext, nextLabel, busyNext }: Props) {
+export default function Stage({ round, doodle, bubble, whiteCard, result, error, onRetry, onNext, nextLabel, busyNext, names = { a: "YOU", b: "AI RIVAL" }, waiting }: Props) {
   const [beat, setBeat] = useState<Beat>("drying");
   const [press, setPress] = useState(0);
   const [quip, setQuip] = useState("");
@@ -198,7 +201,7 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
       await wait(fast ? 50 : 650);
       // Beat B
       setBeat("flipB"); sfx("flip");
-      critic("And now... the AI Rival.", false);
+      critic(`And now... ${names.b === "AI RIVAL" ? "the AI Rival" : names.b}.`, false);
       await wait(fast ? 50 : 520);
       setSpeaking("b");
       await type(result.b.bubble, "rival", (s) => setLines((l) => ({ ...l, b: s })));
@@ -257,8 +260,8 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
         </div>
       </div>
       <div className="duel">
-        <Side p={result?.a ?? null} caption={caption(result?.a)} cls="a" plateLabel={`PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} />
-        <Side p={result?.b ?? null} caption={caption(result?.b)} cls="b" plateLabel={`PANEL ${round}B`} back={plateBack("PLATE B", null, "RIVAL SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} />
+        <Side p={result?.a ?? null} name={names.a} caption={caption(result?.a)} cls="a" plateLabel={`PANEL ${round}A`} back={plateBack("PLATE A", doodle, doodle ? "YOUR SKETCH" : "YOUR GAG")} flipped={flippedA} line={lines.a} speaking={speaking === "a"} scoring={scoring} mult={mult} outcome={ko ? (winner === "a" ? "win" : "lose") : null} />
+        <Side p={result?.b ?? null} name={names.b} caption={caption(result?.b)} cls="b" plateLabel={`PANEL ${round}B`} back={plateBack("PLATE B", null, names.b === "AI RIVAL" ? "RIVAL SKETCH" : "THEIR SKETCH")} flipped={flippedB} line={lines.b} speaking={speaking === "b"} scoring={scoring} mult={mult} outcome={ko ? (winner === "b" ? "win" : "lose") : null} />
       </div>
       {!result && !error && (
         <div className="ticker">
@@ -274,8 +277,8 @@ export default function Stage({ round, doodle, bubble, whiteCard, result, error,
       )}
       {ready && (
         <div className="after">
-          <div className="verdict-line">{tie ? "DEAD HEAT! TIES GO TO THE HUMAN." : winner === "a" ? "YOUR PANEL IS CANON!" : "THE RIVAL TAKES THE PAGE!"}</div>
-          <button type="button" className="gold next" onClick={onNext} disabled={busyNext}>{nextLabel}</button>
+          <div className="verdict-line">{tie ? (names.b === "AI RIVAL" ? "DEAD HEAT! TIES GO TO THE HUMAN." : "DEAD HEAT!") : winner === "a" ? "YOUR PANEL IS CANON!" : names.b === "AI RIVAL" ? "THE RIVAL TAKES THE PAGE!" : `${names.b} TAKES THE PAGE!`}</div>
+          {waiting ? <div className="verdict-line wait">{waiting}</div> : <button type="button" className="gold next" onClick={onNext} disabled={busyNext}>{nextLabel}</button>}
         </div>
       )}
     </section>

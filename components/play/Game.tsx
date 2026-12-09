@@ -277,6 +277,7 @@ export default function Game() {
             <i className="pie" style={{ "--p": ((left / SPRINT) * 100).toFixed(2) } as React.CSSProperties} />
           </span>
         )}
+        <Link className="navlink" href="/gallery" onClick={() => sfx("select")}>GALLERY</Link>
         <SoundControls />
         <SoundControls compact />
       </header>

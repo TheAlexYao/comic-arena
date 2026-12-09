@@ -550,6 +550,8 @@ async function publish(m: MatchRow & { lease_token: string }): Promise<AdvanceRe
     const [still] = await sql("select 1 from public.arena_matches where id = $1 and lease_token = $2", [m.id, token]);
     if (!still) return "busy"; // the lease moved on while the Critic wrote
     const stored = await saveComic(comic, true);
+    // Write-once adopts whatever is already stored under this id; only an AI Arena strip may stand for this match.
+    if (stored.mode !== "arena") throw new Error(`comic ${stored.id} is stored but is not an AI Arena strip`);
     const moved = await sql(
       `update public.arena_matches set status = 'done', r2_winner = $2, comic_id = $3, phase_ends_at = now() + make_interval(secs => $4),
          lease_token = null, lease_expires_at = null, attempts = 0, updated_at = now()

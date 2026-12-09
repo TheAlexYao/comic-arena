@@ -1,4 +1,5 @@
 import { CORE_DECK, type Deck } from "@/lib/deck";
+import { QUICK_MATCH_ID } from "@/lib/server/comics";
 import { isPackCard, PACK_SLUG } from "@/lib/packs";
 import { cleanStyle, type StyleId } from "@/lib/styles";
 import { judge, punchUpPlayerVisual, rivalMove } from "@/lib/server/comedy";
@@ -16,7 +17,6 @@ import type { PanelResult, RoundResult } from "@/lib/types";
 //   rival move ---------> rival panel render ───┴-> Comic Critic (vision, blind A/B: scores, captions, Round 2 continuation) -> stored round result
 export const maxDuration = 60;
 
-const MATCH_ID = /^[a-z0-9-]{8,40}$/;
 const MAX_SKETCH_BYTES = 1_500_000;
 const ext = (type: string) => (type.includes("jpeg") ? "jpg" : type.includes("webp") ? "webp" : "png");
 
@@ -45,7 +45,8 @@ export async function POST(req: Request) {
 
   const matchId = String(body.matchId ?? "");
   const round = body.round === 2 ? 2 : body.round === 1 ? 1 : null;
-  if (!MATCH_ID.test(matchId) || !round) return bad("Missing match id or round.");
+  // room-... and arena-... ids belong to 1V1/Party and the AI Arena, so Quick Play can never write under them.
+  if (!QUICK_MATCH_ID.test(matchId) || !round) return bad("Missing match id or round.");
   const bubble = String(body.bubble ?? "").replace(/\s+/g, " ").trim().slice(0, 70);
   if (body.whiteCardId != null && typeof body.whiteCardId !== "string") return bad("Unknown White Card.");
   if (body.bubble != null && typeof body.bubble !== "string") return bad("Speech bubble must be text.");

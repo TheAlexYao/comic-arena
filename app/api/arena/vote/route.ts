@@ -25,8 +25,10 @@ export async function POST(req: Request) {
   try {
     return withVoter(voter, await arenaVote(voter.hash, body.matchId, round, choice));
   } catch (e) {
-    void refundBallot(ip, ballot); // the vote did not count, so it takes no seat
-    if (e instanceof ArenaError) return withVoter(voter, { error: e.message }, { status: e.status });
+    if (e instanceof ArenaError) {
+      void refundBallot(ip, ballot); // refused before it counted, so it takes no seat
+      return withVoter(voter, { error: e.message }, { status: e.status });
+    }
     console.error("[arena] vote failed:", (e as Error).message);
     return withVoter(voter, { error: "Your vote fell off the stage. Try again." }, { status: 500 });
   }

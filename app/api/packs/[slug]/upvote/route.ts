@@ -1,7 +1,7 @@
 import { PACK_SLUG } from "@/lib/packs";
 import { hasDb } from "@/lib/server/db";
 import { upvotePack } from "@/lib/server/packs";
-import { clientIp, refundBallot, takeBallot, takeUpvote, tooMany } from "@/lib/server/rate-limit";
+import { clientIp, refundPackBallot, takePackBallot, takeUpvote, tooMany } from "@/lib/server/rate-limit";
 import { ipHash, voterOf } from "@/lib/server/voter";
 
 const answer = (body: unknown, status = 200) => Response.json(body, { status, headers: { "cache-control": "no-store" } });
@@ -17,12 +17,12 @@ export async function POST(req: Request, ctx: RouteContext<"/api/packs/[slug]/up
   const ip = clientIp(req);
   const budget = await takeUpvote(ip);
   if (!budget.ok) return tooMany(budget, "Easy on the upvotes. Try again later.");
-  // At most BALLOT_CAP counted upvotes per pack from one network, whichever identity (cookie or IP) they use.
-  const seat = await takeBallot(ip, `pack:${slug}`);
+  // At most BALLOT_CAP counted upvotes per pack from one network, ever, whichever identity (cookie or IP) they use.
+  const seat = await takePackBallot(ip, slug);
   if (!seat.ok) return tooMany(seat, "This pack already has plenty of upvotes from your network.");
   try {
     const out = await upvotePack(slug, voter.fromCookie ? voter.hash : ipHash(req));
-    if (!out?.counted) void refundBallot(ip, `pack:${slug}`);
+    if (!out?.counted) void refundPackBallot(ip, slug);
     if (!out) return answer({ error: "No pack with that name." }, 404);
     return answer({ upvotes: out.upvotes, counted: out.counted, upvoted: true }, out.counted ? 200 : 409);
   } catch (e) {

@@ -8,9 +8,20 @@ import { hasDb, sql } from "@/lib/server/db";
 // own counters in memory, which still stops a loop or a refresh-spammer.
 const WINDOW_SEC = 60 * 60;
 
+// Amplify Gen 3 puts three platform proxies after the client in X-Forwarded-For, so the client's own address is
+// the fourth entry from the end; anything before it was sent by the client and is never trusted. Locally (no proxy
+// chain) the first entry is used. AMPLIFY_TRUSTED_PROXY_HOPS overrides the hop count.
+const PROXY_HOPS = Number.isInteger(Number(process.env.AMPLIFY_TRUSTED_PROXY_HOPS)) && process.env.AMPLIFY_TRUSTED_PROXY_HOPS ? Number(process.env.AMPLIFY_TRUSTED_PROXY_HOPS) : 3;
+let loggedChain = false;
+
 export function clientIp(req: Request): string {
-  const fwd = req.headers.get("x-forwarded-for");
-  return (fwd?.split(",")[0] || req.headers.get("x-real-ip") || "local").trim();
+  const chain = (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  if (!loggedChain && chain.length) {
+    loggedChain = true;
+    console.info(`[rate-limit] x-forwarded-for carries ${chain.length} entries; trusting ${PROXY_HOPS} proxy hops`); // a count, never an address
+  }
+  const ip = chain.length > PROXY_HOPS ? chain[chain.length - 1 - PROXY_HOPS] : chain[0];
+  return (ip || req.headers.get("x-real-ip") || "local").trim();
 }
 
 export interface Budget {
@@ -34,7 +45,7 @@ function takeMemory(key: string, limit: number): Budget {
   return { ok: true, remaining: limit - recent.length, retryAfterSec: 0 };
 }
 
-async function takeDb(key: string, limit: number): Promise<Budget> {
+async function takeDb(key: string, limit: number, windowSec = WINDOW_SEC): Promise<Budget> {
   // One atomic upsert per call: a fresh window starts at 1 hit, otherwise the counter goes up by one.
   const [row] = await sql<{ hits: number; retry: number }>(
     `insert into public.rate_limits as r (bucket_key, window_start, hits) values ($1, now(), 1)
@@ -42,13 +53,14 @@ async function takeDb(key: string, limit: number): Promise<Budget> {
        window_start = case when r.window_start <= now() - make_interval(secs => $2) then now() else r.window_start end,
        hits = case when r.window_start <= now() - make_interval(secs => $2) then 1 else r.hits + 1 end
      returning hits, greatest(1, ceil(extract(epoch from (r.window_start + make_interval(secs => $2) - now()))))::int as retry`,
-    [key, WINDOW_SEC],
+    [key, windowSec],
   );
-  if (Math.random() < 0.01) void sql("delete from public.rate_limits where window_start < now() - interval '1 day'").catch(() => {});
+  // Sweep expired windows; durable ballots (packballot:) live on until their own long window ends.
+  if (Math.random() < 0.01) void sql("delete from public.rate_limits where window_start < now() - interval '1 day' and bucket_key not like 'packballot:%'").catch(() => {});
   return row.hits > limit ? { ok: false, remaining: 0, retryAfterSec: row.retry } : { ok: true, remaining: limit - row.hits, retryAfterSec: 0 };
 }
 
-function limiter(name: string, limit: number) {
+function limiter(name: string, limit: number, windowSec = WINDOW_SEC) {
   // The stored key holds a hash of the IP, never the address itself.
   const keyOf = (ip: string) => `${name}:${createHash("sha256").update(ip).digest("hex").slice(0, 40)}`;
   return {
@@ -56,7 +68,7 @@ function limiter(name: string, limit: number) {
       const key = keyOf(ip);
       if (hasDb()) {
         try {
-          return await takeDb(key, limit);
+          return await takeDb(key, limit, windowSec);
         } catch (e) {
           console.warn(`[rate-limit] database unavailable, using memory: ${(e as Error).message}`);
         }
@@ -83,6 +95,8 @@ const arenaVotes = limiter("arenavote", Number(process.env.RATE_LIMIT_ARENA_VOTE
 // would lock out everyone sharing a venue's Wi-Fi; a small cap still stops one script minting identities.
 const BALLOT_CAP = Number(process.env.BALLOT_CAP_PER_IP) || 8;
 const ballots = limiter("ballot", BALLOT_CAP);
+// Pack upvotes are permanent, so their per-network cap is too (a ten-year window, kept out of the hourly sweep).
+const packBallots = limiter("packballot", BALLOT_CAP, 10 * 365 * 24 * 60 * 60);
 
 export const takeRound = rounds.take;
 export const refundRound = rounds.refund;
@@ -97,6 +111,8 @@ export const takeArenaVote = arenaVotes.take;
 /** One counted identity on `ballot` (for example "arena:<match>:1" or "pack:<slug>") from this IP; refund on a no-op. */
 export const takeBallot = (ip: string, ballot: string) => ballots.take(`${ip}|${ballot}`);
 export const refundBallot = (ip: string, ballot: string) => ballots.refund(`${ip}|${ballot}`);
+export const takePackBallot = (ip: string, slug: string) => packBallots.take(`${ip}|${slug}`);
+export const refundPackBallot = (ip: string, slug: string) => packBallots.refund(`${ip}|${slug}`);
 
 /** The standard 429 answer. */
 export const tooMany = (b: Budget, message: string) => Response.json({ error: message }, { status: 429, headers: { "retry-after": String(b.retryAfterSec) } });

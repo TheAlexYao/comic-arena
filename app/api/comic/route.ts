@@ -1,4 +1,4 @@
-import { COMIC_ID, getComic, publishComic } from "@/lib/server/comics";
+import { getComic, publishComic, QUICK_MATCH_ID } from "@/lib/server/comics";
 
 // Publish a finished match as a permanent shareable comic (/comic/<id>), built only from the
 // round results the server stored, so a client cannot slip other images or scores into a strip.
@@ -17,7 +17,7 @@ function publishOnce(matchId: string) {
 
 export async function POST(req: Request) {
   const { matchId } = (await req.json().catch(() => ({}))) as { matchId?: string };
-  if (!matchId || !COMIC_ID.test(matchId)) return Response.json({ error: "Missing match id." }, { status: 400 });
+  if (!matchId || !QUICK_MATCH_ID.test(matchId)) return Response.json({ error: "Missing match id." }, { status: 400 });
   const existing = await getComic(matchId);
   const comic = existing ?? (await publishOnce(matchId));
   if (!comic) return Response.json({ error: "Both rounds must finish before the comic can be published." }, { status: 409 });

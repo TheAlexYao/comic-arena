@@ -8,6 +8,8 @@ import { getJson, putJson, putJsonOnce, readMediaUrl } from "@/lib/server/storag
 import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult } from "@/lib/types";
 
 export const COMIC_ID = /^[a-z0-9-]{8,40}$/;
+/** Quick Play match ids: any comic id except the room-... and arena-... names those modes publish under. */
+export const QUICK_MATCH_ID = /^(?!room-|arena-)[a-z0-9-]{8,40}$/;
 
 /** Panels stored before the yellow Narrator Caption Box existed get a caption built from their card and fill. */
 const captioned = (p: PanelResult, card: string | null | undefined): PanelResult => ({ ...p, narrator: panelCaption(p, card) });

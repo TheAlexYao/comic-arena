@@ -55,6 +55,7 @@ export default function Game() {
   const [publishing, setPublishing] = useState(false);
   const [thinking, setThinking] = useState(false);
   const ideaSeq = useRef(0); // bumped whenever the player moves on, so a late IDEA reply never overwrites their own line
+  const alive = useRef(true); // false once the player leaves /play, so no idea is fetched for an abandoned game
   const pad = useRef<SketchPadHandle>(null);
   const [sent, setSent] = useState<Payload | null>(null);
   const advanced = useRef(false);
@@ -62,6 +63,13 @@ export default function Game() {
 
   useEffect(() => {
     music.use("sketch");
+  }, []);
+
+  useEffect(() => {
+    alive.current = true;
+    return () => {
+      alive.current = false;
+    };
   }, []);
 
   const pop = (text: string) => setQuip((q) => ({ text, n: q.n + 1 }));
@@ -93,7 +101,13 @@ export default function Game() {
   const nextIdea = useRef<{ key: string; job: ReturnType<typeof fetchIdea> } | null>(null);
   const ideaKey = (whiteCardId: string | null) => `${round}|${black.id}|${whiteCardId ?? ""}`;
   const prefetchIdea = (whiteCardId: string | null) => {
-    nextIdea.current = { key: ideaKey(whiteCardId), job: fetchIdea(whiteCardId) };
+    if (!alive.current) return;
+    const entry = { key: ideaKey(whiteCardId), job: fetchIdea(whiteCardId) };
+    // A failed prefetch is dropped, so the next tap asks again instead of replaying the failure.
+    void entry.job.then((r) => {
+      if (!r.bubble && nextIdea.current === entry) nextIdea.current = null;
+    });
+    nextIdea.current = entry;
   };
 
   const getIdea = async () => {

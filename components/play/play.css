@@ -148,7 +148,7 @@
 .play .idea { position: absolute; right: 8px; top: 50%; display: inline-flex; align-items: center; gap: 4px; height: 38px; padding: 0 12px; border-radius: 19px; background: var(--taste-pink); color: var(--taste-white); border: 3px solid var(--taste-ink); box-shadow: 0 3px 0 var(--taste-ink);
   font: 400 16px/1 var(--taste-display); letter-spacing: .05em; white-space: nowrap; transform: translateY(-50%); transition: transform 140ms var(--taste-pop), box-shadow 100ms; }
 .play .idea span { font-size: 14px; }
-.play .idea:hover:not(:disabled) { transform: translateY(-50%) rotate(-3deg) scale(1.05); }
+@media (hover: hover) { .play .idea:hover:not(:disabled) { transform: translateY(-50%) rotate(-3deg) scale(1.05); } }
 .play .idea:active:not(:disabled) { transform: translateY(calc(-50% + 3px)); box-shadow: 0 0 0 var(--taste-ink); }
 .play .idea:disabled { cursor: default; }
 .play .idea.busy { opacity: 1; background: var(--taste-sun); color: var(--taste-ink); }

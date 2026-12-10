@@ -2,7 +2,7 @@ import "server-only";
 import { panelCaption } from "@/lib/narrator";
 import { cleanStyle, type StyleId } from "@/lib/styles";
 import { stripClosing } from "@/lib/server/comedy";
-import { hasDb, sql } from "@/lib/server/db";
+import { hasDb, sql, tx } from "@/lib/server/db";
 import { panelStory } from "@/lib/server/prompts";
 import { getJson, putJson, putJsonOnce, readMediaUrl } from "@/lib/server/storage";
 import type { ComicMode, ComicRecord, GalleryComic, PanelResult, RoundResult, StripFormat } from "@/lib/types";
@@ -150,15 +150,23 @@ export async function getComic(id: string): Promise<ComicRecord | null> {
 /**
  * The comic the title screen links to as "Read a finished comic": the newest 4-panel comic a person won (not the AI
  * Rival, not an AI Arena battle), else the newest 4-panel comic. Null without a backend or a 4-panel comic.
+ *
+ * It runs in a read-only transaction with `SET LOCAL statement_timeout`, so a stalled `published_comics` read is
+ * cancelled by Postgres itself after `timeoutMs` (it throws, the transaction rolls back and the connection goes back
+ * to the pool clean) instead of holding one of the pool's four connections while the title page has moved on.
  */
-export async function showcaseComicId(): Promise<string | null> {
+export async function showcaseComicId(timeoutMs = 1500): Promise<string | null> {
   if (!hasDb()) return null;
-  const rows = await sql<{ id: string }>(
-    `select id from public.published_comics where format = 'strip4'
-     order by (mode <> 'arena' and winner_label not ilike '%AI RIVAL%' and winner_label <> 'DEAD HEAT') desc, created_at desc
-     limit 1`,
-  );
-  return rows[0]?.id ?? null;
+  return tx(async (db) => {
+    await db.query("set transaction read only");
+    await db.query(`set local statement_timeout = ${Math.max(1, Math.floor(timeoutMs))}`);
+    const { rows } = await db.query<{ id: string }>(
+      `select id from public.published_comics where format = 'strip4'
+       order by (mode <> 'arena' and winner_label not ilike '%AI RIVAL%' and winner_label <> 'DEAD HEAT') desc, created_at desc
+       limit 1`,
+    );
+    return rows[0]?.id ?? null;
+  });
 }
 
 /** The newest published strips for the gallery, from Postgres. Empty without a backend. */

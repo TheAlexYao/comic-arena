@@ -95,7 +95,25 @@
 @media (max-height: 520px) and (orientation: landscape) {
   .title .core { gap: 8px; }
   .title .tagline { display: none; }
-  .title .mark { width: calc(var(--sash) * 1.05); }
+  .title .mark { width: min(calc(var(--sash) * 1.05), 110vh); }
+}
+/*
+ * Short screens (small phones, landscape phones, short laptop windows): the title page scrolls instead of clipping.
+ * The sash and its content join the page flow, so the page is exactly one screen when the menu fits and grows to the
+ * menu's height when it does not. Replay, Music and SFX sit in the flow at the bottom of the page, over the room the
+ * core keeps free for them, so they never cover a mode button or link.
+ */
+@media (max-height: 720px) {
+  .title { display: flex; flex-direction: column; overflow-x: hidden; overflow-y: auto; overscroll-behavior-y: contain; }
+  .title .stage { position: relative; inset: auto; flex: 1 0 auto; min-height: 100%; display: flex; flex-direction: column; }
+  .title .world { position: relative; inset: auto; flex: 1 0 auto; display: flex; flex-direction: column; }
+  .title .col { top: -40%; height: 180%; }
+  .title .sash { position: relative; inset: auto; flex: 1 0 auto; margin: -80px auto; padding: 80px 0; display: flex; flex-direction: column; }
+  .title .core { position: relative; inset: auto; flex: 1 0 auto; padding-top: 12px; }
+  .title .ctl { position: relative; inset: auto; transform: none; flex: none; align-self: flex-end; margin: -40px 14px 12px 0; }
+}
+@media (max-height: 720px) and (max-width: 720px) {
+  .title .ctl { align-self: center; margin: -38px 0 10px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .title .track, .title .slab::before { animation: none !important; }

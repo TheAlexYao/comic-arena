@@ -9,7 +9,9 @@ const Bucket = process.env.BUCKET_NAME;
 let client: S3Client | undefined;
 const s3 = () => (client ??= new S3Client({ region: process.env.BUCKET_REGION || process.env.AWS_REGION || "us-east-1" }));
 
-const memory = new Map<string, { body: Buffer; type: string }>();
+// One store per server process, kept on globalThis: in `next dev` route handlers and Server Components can load
+// separate copies of this module, and a per-module Map made /comic/<id> 404 right after a local publish.
+const memory = ((globalThis as { __comicArenaMem?: Map<string, { body: Buffer; type: string }> }).__comicArenaMem ??= new Map());
 
 export const hasBucket = () => Boolean(Bucket);
 

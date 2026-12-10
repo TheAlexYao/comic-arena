@@ -19,8 +19,9 @@ export async function generateMetadata({ params }: PageProps<"/comic/[id]">): Pr
   const strip4 = comic.format === "strip4";
   const title = strip4 ? `${comic.title ?? comic.canon[0]?.script?.title ?? "A 4-panel comic"} · Comic Arena` : `${fill(comic.blackCard, 0)} · Comic Arena`;
   const description = strip4 ? `A 4-panel Comic Arena comic. ${fill(comic.blackCard, 0)}` : `${fill(comic.blackCard, 0)} ${fill(comic.twistCard, 1)}`;
-  // The 2K 4-panel comic itself (a 2-panel comic: its first panel), served publicly from /api/media.
-  const image = shareImage(comic.canon[0]?.imageUrl) ?? shareImage(comic.canon[0]?.thumbUrl);
+  // The 1024px JPEG preview (~200KB) when there is one, so Messages, Slack and X fetch it fast; else the 2K comic
+  // itself (a 2-panel comic: its first panel). Both are served publicly from /api/media.
+  const image = shareImage(comic.canon[0]?.thumbUrl) ?? shareImage(comic.canon[0]?.imageUrl);
   const images = image ? [{ url: image, alt: title }] : undefined;
   return {
     title,

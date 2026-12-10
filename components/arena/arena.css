@@ -191,7 +191,9 @@
 .arena .apanel.s4 .pic { aspect-ratio: 1; }
 .arena .apanel.s4 .sthumb { position: absolute; inset: 0; height: 100%; }
 .arena .apanel.s4 .s4title { --s4t-size: clamp(11px, 1.1vw, 15px); }
-.arena .apanel.s4 .sidetag { z-index: 2; pointer-events: none; }
+.arena .apanel.s4 .s4title { display: flex; align-items: center; gap: .55em; }
+.arena .apanel.s4 .s4title .s4t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.arena .apanel.s4 .s4title .sidetag { position: static; flex: none; margin: 0; padding: .3em .5em .22em; border-radius: 5px; background: var(--pc); color: var(--taste-ink); font: 700 max(8px, .62em)/1 var(--taste-mono); letter-spacing: .12em; }
 .arena .apanel.s4 .canonlock, .arena .apanel.s4 .cut { z-index: 3; pointer-events: none; }
 .arena .finale.s4 .strip4s { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 18px; align-items: end; width: min(100%, calc((100dvh - 330px) * 1.75)); }
 .arena .fstrip { margin: 0; display: flex; flex-direction: column; background: var(--taste-ink); border: 5px solid var(--taste-ink); border-radius: 6px; box-shadow: 0 0 0 3px var(--pc), 0 10px 0 rgba(10,4,20,.6); --narr-size: clamp(11px, 1.05vw, 14px); }

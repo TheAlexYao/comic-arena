@@ -138,7 +138,7 @@ export function StripThumb({ strip, alt, badge, action, className, children, onO
       >
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={strip.thumbUrl || strip.imageUrl} alt={alt} loading="lazy" draggable={false} />
-        <span className="zoomchip" aria-hidden="true">⤢ ZOOM</span>
+        <span className="zoomchip" aria-hidden="true">⤢<em>ZOOM</em></span>
         {children}
       </button>
       {open && <StripLightbox strip={strip} alt={alt} badge={badge} action={action} onClose={close} opener={opener} />}

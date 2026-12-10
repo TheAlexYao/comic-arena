@@ -97,7 +97,15 @@ function Panel({ panel, side, persona, state, strip4 }: { panel: ArenaPanelView 
     <figure className={`apanel ${state}${strip4 ? " s4" : ""}`} style={{ "--pc": persona.color } as React.CSSProperties}>
       {panel ? (
         <>
-          {panel.script ? <div className="s4title">{panel.script.title}</div> : <NarratorBox text={panel.narrator ?? " "} />}
+          {panel.script ? (
+            // LEFT/RIGHT rides in the title bar, never on the comic, so it cannot cover a Panel 1 speech bubble.
+            <div className="s4title">
+              <b className="sidetag">{side === "a" ? "LEFT" : "RIGHT"}</b>
+              <span className="s4t">{panel.script.title}</span>
+            </div>
+          ) : (
+            <NarratorBox text={panel.narrator ?? " "} />
+          )}
           <div className="pic">
             {panel.script ? (
               <StripThumb strip={panel} alt={`${persona.name}'s 4-panel comic: ${panel.script.title}`} badge={persona.name} />
@@ -105,7 +113,7 @@ function Panel({ panel, side, persona, state, strip4 }: { panel: ArenaPanelView 
               // eslint-disable-next-line @next/next/no-img-element
               <img src={panel.imageUrl} alt={`${persona.name}'s panel${panel.bubble ? `: "${panel.bubble}"` : ""}`} />
             )}
-            <b className="sidetag">{side === "a" ? "LEFT" : "RIGHT"}</b>
+            {!panel.script && <b className="sidetag">{side === "a" ? "LEFT" : "RIGHT"}</b>}
             {state === "win" && (
               <span className="canonlock" style={{ clipPath: BURST }}>
                 <i style={{ clipPath: BURST }} />

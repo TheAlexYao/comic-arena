@@ -457,7 +457,9 @@
 .play .desk.s4 .front .s4title { --s4t-size: 15px; border-bottom: 2px solid rgba(255,198,46,.4); }
 .play .desk.s4 .front .sthumb { position: absolute; inset: 0; height: 100%; }
 .play .desk.s4 .stamp, .play .desk.s4 .total, .play .desk.s4 .burst { pointer-events: none; }
-.play .desk.s4 .stamp.win { top: 99%; }
+/* WINNER! sits over the lower part of the comic frame: centre 58px above the card's bottom edge, so even rotated it
+   ends ~18px inside the card and clears the PANEL 4 line bar below (16px further down) and the score coin (top-right). */
+.play .desk.s4 .stamp.win { top: calc(100% - 58px); z-index: 6; }
 .play .desk.s4 .stamp.lose { opacity: .9; }
 .play .after .again { height: 62px; padding: 0 22px; font-size: 22px; display: inline-flex; align-items: center; text-decoration: none; }
 @media (max-width: 900px) {

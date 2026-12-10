@@ -65,7 +65,7 @@ export function fourPanelPrompt(opts: { script: StripScript; styleId?: string; h
   ];
   if (hasSketch) {
     lines.push(
-      "Use the attached player rough sketch as the exact staging, pose, and visual gag layout for PANEL 4 (Bottom-Right), redrawn cleanly in the same finished comic style and locked characters as Panels 1–3. Never copy the scribbly line quality or the paper.",
+      "PANEL 4 (Bottom-Right) is the player's idea, taken from the attached rough sketch. Preserve the sketch's characters, its prop, their relative left-to-right positions and the visual gag. Upgrade it into full, dynamic, expressive professional comic-book art in the same finished style and locked characters as Panels 1–3: confident inked linework, real anatomy and volume, exaggerated cartoon acting and facial expressions, a dynamic camera angle, motion lines and a detailed background. The sketch is only a staging guide: never draw stick figures or flat, stiff poses, and never copy its thin wobbly lines, its proportions, its empty background or the paper.",
     );
   }
   lines.push(
